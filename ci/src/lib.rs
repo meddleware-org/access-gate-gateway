@@ -7,6 +7,7 @@
 //! validates, prints non-revealing diagnostics and classifies.
 
 use access_gate_gateway_core::config::{parse_upstream_auth_headers, AuthHeader};
+use access_gate_gateway_core::machine::MachineKey;
 
 /// Whether `s` is exactly `n` lower-case hexadecimal digits.
 fn is_hex(s: &str, n: usize) -> bool {
@@ -36,6 +37,16 @@ pub struct AuthCheck {
     pub shape_problems: usize,
     /// The parsed headers (the credential, for the callers that need it; never printed).
     pub headers: Vec<AuthHeader>,
+}
+
+/// Check `UPSTREAM_OIDC_KEY` (the Worker's machine-client key) with the Worker's own parser. Unset or blank is fine (`Ok(None)`: the Worker keeps the value stored in
+/// Cloudflare); a value that is not a private ES256 JWK whose public half matches is an error. On success the key id is returned: it is public, and it is all that is ever printed.
+pub fn check_upstream_oidc(raw: Option<&str>) -> anyhow::Result<Option<String>> {
+    match raw.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        // The same parser the Worker uses at start-up, so CI accepts exactly what the Worker accepts; its errors never contain the key.
+        Some(jwk) => Ok(Some(MachineKey::from_jwk(jwk)?.kid().to_owned())),
+    }
 }
 
 /// Parse `UPSTREAM_AUTH_HEADERS` with the Worker's own parser and check the Cloudflare Access

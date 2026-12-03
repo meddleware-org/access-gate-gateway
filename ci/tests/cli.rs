@@ -133,3 +133,39 @@ fn origin_probes_are_classified_and_reported() {
     assert!(run(&["bogus"], None).status.code() == Some(1));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Run the real binary's `check-upstream-oidc` with `UPSTREAM_OIDC_KEY` set (or removed).
+fn run_oidc(key: Option<&str>) -> Output {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_access-gate-gateway-ci"));
+    c.arg("check-upstream-oidc").env_remove("UPSTREAM_OIDC_KEY");
+    if let Some(v) = key {
+        c.env("UPSTREAM_OIDC_KEY", v);
+    }
+    c.output().unwrap()
+}
+
+/// A private JWK made from a fixed scalar (never a real key): the public half is derived by the test.
+fn test_jwk() -> String {
+    // The public coordinates of the scalar 0x07 repeated 32 times, computed independently of the core (Python `cryptography`), so the check is not circular.
+    let d = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc";
+    let (x, y) = (
+        "HhhTL9R1TALzBB2cdc6zO4P_2BrHzk_ogsyxyYvFiW4",
+        "pGwxHE4v9A3ZajZT5uRURdMt_khuztdcepDGoYiBwKM",
+    );
+    format!(r#"{{"kty":"EC","crv":"P-256","kid":"k1","x":"{x}","y":"{y}","d":"{d}"}}"#)
+}
+
+/// Unset passes; a good key passes and only its id is printed; a damaged one fails without printing anything secret.
+#[test]
+fn the_oidc_key_check_prints_only_the_key_id() {
+    assert!(run_oidc(None).status.success());
+    assert!(run_oidc(Some("  ")).status.success());
+    let good = run_oidc(Some(&test_jwk()));
+    assert!(good.status.success(), "{}", text(&good));
+    assert!(text(&good).contains("kid k1") && !text(&good).contains("BwcHBwcH"));
+    for bad in ["nope", "{}", &test_jwk().replace("HhhTL", "AAAAA")] {
+        let o = run_oidc(Some(bad));
+        assert!(!o.status.success(), "{bad}");
+        assert!(!text(&o).contains("BwcHBwcH"), "the key leaked");
+    }
+}

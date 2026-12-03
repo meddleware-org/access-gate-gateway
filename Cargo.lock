@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "access-gate-gateway"
-version = "0.0.35"
+version = "0.0.36"
 dependencies = [
  "access-gate-gateway-core",
  "anyhow",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "access-gate-gateway-ci"
-version = "0.0.35"
+version = "0.0.36"
 dependencies = [
  "access-gate-gateway-core",
  "anyhow",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "access-gate-gateway-core"
-version = "0.0.35"
+version = "0.0.36"
 dependencies = [
  "anyhow",
  "base64",
@@ -51,17 +51,20 @@ dependencies = [
  "pollster",
  "proptest",
  "serde_json",
+ "sha2 0.11.0",
 ]
 
 [[package]]
 name = "access-gate-gateway-worker"
-version = "0.0.35"
+version = "0.0.36"
 dependencies = [
  "access-gate-gateway-core",
  "anyhow",
+ "base64",
  "console_error_panic_hook",
  "getrandom 0.2.17",
  "js-sys",
+ "p256",
  "serde",
  "serde_json",
  "wasm-bindgen",

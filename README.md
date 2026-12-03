@@ -54,7 +54,7 @@ wrangler secret put UPSTREAM_AUTH_HEADERS  # JSON: [{"name":"CF-Access-Client-Id
 npm run deploy
 ```
 
-See [gateway-workers/README.md](gateway-workers/README.md) for the full configuration reference.
+See [gateway-workers/README.md](gateway-workers/README.md) for the full configuration reference. The Rust Worker can also present a per-request, DPoP-bound machine credential to its upstream instead of (or beside) a shared service token: see [worker/README.md](worker/README.md) "The machine credential".
 
 ## Quickstart (Rust / Docker)
 

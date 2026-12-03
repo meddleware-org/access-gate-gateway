@@ -39,9 +39,11 @@ pub fn via_is_looped(via: &str) -> bool {
 }
 
 /// Client-supplied request fields never forwarded.
-pub const REQUEST_STRIP: [&str; 11] = [
+pub const REQUEST_STRIP: [&str; 12] = [
     "host",
     "authorization",
+    // The machine credential's proof is the gateway's alone (RFC 9449): a client cannot present its own.
+    "dpop",
     "x-access-proof",
     "content-length",
     "cookie",

@@ -40,6 +40,8 @@ mod do_state;
 mod hooks;
 /// Rendering of the gateway's own JSON answers.
 mod json;
+/// The machine credential presented to the upstream: the token request, the cached token and the per-request proof.
+mod machine_cred;
 /// The response type the Worker assembles before CORS is applied.
 mod out;
 /// The scheduled check of Workers usage against the plan's allowances.

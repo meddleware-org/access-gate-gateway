@@ -143,6 +143,7 @@ describe('forward header policy', () => {
         'x-forwarded-host': 'evil.example',
         'x-forwarded-proto': 'http',
         'x-real-ip': '1.2.3.4',
+        dpop: 'client.supplied.proof',
         via: '1.1 evil',
         'cf-access-client-secret': 'client-supplied',
         'cf-access-client-id': 'client-supplied-id',
@@ -151,7 +152,7 @@ describe('forward header policy', () => {
       },
     })
     const sent = f.up.seen[0].headers
-    for (const name of ['authorization', 'x-access-proof', 'cookie', 'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'cf-access-client-secret', 'proxy-authorization']) {
+    for (const name of ['authorization', 'x-access-proof', 'cookie', 'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'dpop', 'cf-access-client-secret', 'proxy-authorization']) {
       assert.equal(sent[name], undefined, name)
     }
     // The client's `via` is dropped and replaced by the gateway's own hop marker (F43).

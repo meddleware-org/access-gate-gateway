@@ -19,9 +19,9 @@ name: Deploy Worker (Rust)
 #   cutover  deploys over the LIVE `access-gate-gateway` (same name, same Durable Object class
 #            `NonceRateState`, same migration tag `v1`, so the live nonce, rate and redemption data are
 #            kept). Requires confirm=cutover. Same secret flow as deploy-workers.yml: when the GitHub secret
-#            UPSTREAM_AUTH_HEADERS is set the code and the secret go live together (versions upload ->
-#            versions secret put -> versions deploy); otherwise a plain `wrangler deploy` keeps the secrets
-#            stored in Cloudflare. Rollback = re-run deploy-workers.yml at the last TypeScript tag.
+#            UPSTREAM_AUTH_HEADERS (or the machine-client key UPSTREAM_OIDC_KEY, ADR-0016 stage 7) is set the
+#            code and the secret(s) go live together (versions upload -> versions secret put, or `secret bulk`
+#            for both -> versions deploy); otherwise a plain `wrangler deploy` keeps the secrets stored in Cloudflare. Rollback = re-run deploy-workers.yml at the last TypeScript tag.
 
 on:
   # Manual only: deploying a Worker is never triggered by a push.
@@ -169,12 +169,21 @@ jobs:
           fi
           rm -f "$conf"
 
+      # The machine-client key (ADR-0016 stage 7): a malformed value would make the Worker answer 500 to every request, so it is checked with the Worker's own parser
+      # before anything goes live. Only the key id is printed.
+      - name: Check UPSTREAM_OIDC_KEY (when supplied from GitHub)
+        env:
+          UPSTREAM_OIDC_KEY: ${{ secrets.UPSTREAM_OIDC_KEY }}
+        working-directory: .
+        run: cargo run --quiet --locked -p access-gate-gateway-ci -- check-upstream-oidc
+
       # Shadow: a new script with its own configuration and secrets. Cutover: the live script, with its secret applied together with the code when one is supplied.
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           UPSTREAM_AUTH_HEADERS: ${{ secrets.UPSTREAM_AUTH_HEADERS }}
+          UPSTREAM_OIDC_KEY: ${{ secrets.UPSTREAM_OIDC_KEY }}
           UPSTREAM_URL: ${{ secrets.UPSTREAM_URL }}
           SUI_RPC_AUTH_HEADER: ${{ secrets.SUI_RPC_AUTH_HEADER }}
           MODE: ${{ inputs.mode }}
@@ -198,16 +207,27 @@ jobs:
             if [ -n "${SUI_RPC_AUTH_HEADER}" ]; then
               printf '%s' "${SUI_RPC_AUTH_HEADER}" | npx wrangler secret put SUI_RPC_AUTH_HEADER --config wrangler.shadow.toml
             fi
+            if [ -n "${UPSTREAM_OIDC_KEY}" ]; then
+              printf '%s' "${UPSTREAM_OIDC_KEY}" | npx wrangler secret put UPSTREAM_OIDC_KEY --config wrangler.shadow.toml
+            fi
             echo "Shadow Worker ${WORKER_NAME} deployed; point integrations/paywall at it with --relay ${GATEWAY_ORIGIN}"
             exit 0
           fi
           # cutover: over the live script, same name / class / migration tag.
-          if [ -z "${UPSTREAM_AUTH_HEADERS}" ]; then
+          if [ -z "${UPSTREAM_AUTH_HEADERS}" ] && [ -z "${UPSTREAM_OIDC_KEY}" ]; then
             npx wrangler deploy --message "${GITHUB_SHA} (Rust Worker)"
             exit 0
           fi
           # Code and secret switch together: upload a version (no traffic), add the secret to it as a
           # tagged version, then send all traffic to that version.
           npx wrangler versions upload --message "${GITHUB_SHA} (Rust Worker)" --tag "${TAG}-code"
-          printf '%s' "${UPSTREAM_AUTH_HEADERS}" | npx wrangler versions secret put UPSTREAM_AUTH_HEADERS --message "${GITHUB_SHA} + UPSTREAM_AUTH_HEADERS" --tag "${TAG}"
+          if [ -z "${UPSTREAM_OIDC_KEY}" ]; then
+            printf '%s' "${UPSTREAM_AUTH_HEADERS}" | npx wrangler versions secret put UPSTREAM_AUTH_HEADERS --message "${GITHUB_SHA} + UPSTREAM_AUTH_HEADERS" --tag "${TAG}"
+          else
+            # Both secrets go into ONE new version (`secret bulk`), from a private file that is removed at once; nothing is on a command line or in the log.
+            secrets="$(mktemp)"; trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
+            jq -n --arg auth "${UPSTREAM_AUTH_HEADERS}" --arg key "${UPSTREAM_OIDC_KEY}" '{UPSTREAM_OIDC_KEY: $key} + (if $auth != "" then {UPSTREAM_AUTH_HEADERS: $auth} else {} end)' > "$secrets"
+            npx wrangler versions secret bulk "$secrets" --message "${GITHUB_SHA} + secrets" --tag "${TAG}"
+            rm -f "$secrets"
+          fi
           npx wrangler versions deploy --version-tag "${TAG}@100" --message "${GITHUB_SHA}" --yes

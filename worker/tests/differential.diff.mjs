@@ -213,7 +213,7 @@ describe('differential: TypeScript Worker vs Rust Worker (single-use, wrangler.t
       s.up.reset()
       t.push({ ...(await gatedRec(s, 'headers in/out', {
         wallet: w, method: 'GET', path: '/v1/headers?q=1', body: null,
-        headers: { cookie: 'a=b', 'x-forwarded-for': '1.2.3.4', forwarded: 'for=1', 'x-real-ip': '1.1.1.1', via: '1.1 evil', 'cf-access-client-secret': 'x', 'x-access-proof': 'p', 'x-keep-me': 'yes', origin: ALLOWED_ORIGIN, te: 'trailers' },
+        headers: { cookie: 'a=b', 'x-forwarded-for': '1.2.3.4', forwarded: 'for=1', 'x-real-ip': '1.1.1.1', dpop: 'x.y.z', via: '1.1 evil', 'cf-access-client-secret': 'x', 'x-access-proof': 'p', 'x-keep-me': 'yes', origin: ALLOWED_ORIGIN, te: 'trailers' },
       })), digest: undefined })
       t.push({ name: 'upstream saw (headers)', saw: s.up.seen.map(upstreamSaw) })
       s.up.reset()

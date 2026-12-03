@@ -2,6 +2,12 @@
 
 All notable changes to `@meddleware/nft-gate-gateway` are documented here.
 
+## [0.0.36] - 2026-12-03
+
+### Changed
+
+- A client's own `DPoP` request header is dropped before forwarding, like `Authorization` (parity with the Rust Worker, which now presents a machine credential to its upstream; this Worker does not).
+
 ## [0.0.35] - 2026-11-27
 
 ### Changed

@@ -24,7 +24,7 @@ crate-type = ["cdylib", "rlib"]
 test-hooks = []
 
 [dependencies]
-access-gate-gateway-core = { version = "=0.0.35", path = "../core" }
+access-gate-gateway-core = { version = "=0.0.36", path = "../core" }
 # workers-rs, wasm-bindgen and worker-build move together: the wasm-bindgen CLI that worker-build
 # downloads must be exactly the crate version, so every one of them is pinned (Dependabot ignores them).
 worker = { version = "=0.8.7", features = ["http"] }
@@ -52,3 +52,8 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 indexing_slicing = "deny"
+
+# Needed only to test the configuration (a throw-away key in the machine-credential settings), not by the Worker.
+[dev-dependencies]
+base64 = "0.22"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }

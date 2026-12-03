@@ -6,6 +6,9 @@
 //!     on a malformed value or a Cloudflare Access header of the wrong shape. With --curl-config it
 //!     writes a curl config (mode 0600) so the workflow can probe the origin without the secret on a
 //!     command line.
+//! access-gate-gateway-ci check-upstream-oidc
+//!     Validates $UPSTREAM_OIDC_KEY (the Worker's machine-client key) with the core's parser; prints only the key id; exits 1 on a value the Worker would refuse
+//!     at start-up (which would answer 500 to every request). Unset is fine.
 //! access-gate-gateway-ci report-origin-check --url URL --status N [--headers FILE] [--body FILE]
 //!     The verdict on that probe (the workflow ran curl): exits 1 when the origin rejected the headers.
 //! access-gate-gateway-ci classify-origin --status N [--headers FILE]
@@ -14,8 +17,8 @@
 //! No value is ever printed.
 
 use access_gate_gateway_ci::{
-    check_upstream_auth, classify_origin_response, curl_config, parse_header_dump,
-    report_origin_check,
+    check_upstream_auth, check_upstream_oidc, classify_origin_response, curl_config,
+    parse_header_dump, report_origin_check,
 };
 use std::process::ExitCode;
 
@@ -93,6 +96,18 @@ fn run(args: &[String]) -> Result<bool, String> {
             }
             Ok(true)
         }
+        // Validate the machine-client key before a deploy would put it live: a malformed one makes the Worker answer 500 to everything.
+        Some("check-upstream-oidc") => {
+            match check_upstream_oidc(std::env::var("UPSTREAM_OIDC_KEY").ok().as_deref()) {
+                Ok(None) => println!("UPSTREAM_OIDC_KEY not set: the Worker keeps the value stored in Cloudflare."),
+                Ok(Some(kid)) => println!("UPSTREAM_OIDC_KEY: a P-256 key (kid {kid}); its public half matches."),
+                Err(e) => {
+                    println!("::error::{e}; not deploying.");
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
         // Explain a rejected deploy-time probe (who rejected it) and decide whether to fail the deploy.
         Some("report-origin-check") => {
             let url = flag(args, "--url").ok_or("--url is required")?;
@@ -116,7 +131,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             Ok(true)
         }
         _ => Err(
-            "usage: access-gate-gateway-ci check-upstream-auth|report-origin-check|classify-origin"
+            "usage: access-gate-gateway-ci check-upstream-auth|check-upstream-oidc|report-origin-check|classify-origin"
                 .into(),
         ),
     }

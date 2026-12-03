@@ -242,6 +242,24 @@ impl WorkerUpstream<'_> {
         }
         // Our own loop marker; the client's `Via` was dropped above.
         headers.set("via", VIA_TOKEN).map_err(js)?;
+        // The address the request goes to: the configured base, then the path the client asked for (already checked safe), then the query.
+        let target = format!("{}{}{}", cfg.upstream_url, p.path, search);
+        // The machine credential (ADR-0016 stage 7), when configured: a token from the identity provider and a proof for exactly this request. The client's own `Authorization`
+        // and `DPoP` were dropped above, so these are the only ones the origin sees.
+        if let Some(oidc) = &self.cfg.upstream_oidc {
+            match crate::machine_cred::headers(oidc, method, &target).await {
+                Ok((authorization, proof)) => {
+                    headers.set("authorization", &authorization).map_err(js)?;
+                    headers.set("dpop", &proof).map_err(js)?;
+                }
+                // Rollout only (`UPSTREAM_OIDC_OPTIONAL`): the origin is not yet requiring the credential, so go without it and say so in the log.
+                Err(e) if oidc.optional => worker::console_error!(
+                    "machine credential unavailable, continuing without it: {e}"
+                ),
+                // Otherwise fail closed: the origin would refuse the request anyway, and the client gets the generic upstream error.
+                Err(e) => return Err(format!("machine credential: {e}")),
+            }
+        }
         init.set_headers(&headers);
 
         if has_body {
@@ -261,8 +279,6 @@ impl WorkerUpstream<'_> {
             }
         }
 
-        // The configured base, then the path the client asked for (already checked safe), then the query.
-        let target = format!("{}{}{}", cfg.upstream_url, p.path, search);
         let request = web_sys::Request::new_with_str_and_init(&target, &init).map_err(js)?;
         let global: web_sys::WorkerGlobalScope = js_sys::global().unchecked_into();
         let fetched = JsFuture::from(global.fetch_with_request(&request)).await;

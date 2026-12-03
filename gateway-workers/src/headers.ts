@@ -39,6 +39,8 @@ export function isLooped(headers: Headers): boolean {
 const REQUEST_STRIP = [
   'host',
   'authorization',
+  // The machine credential's proof is the gateway's alone (RFC 9449): a client cannot present its own.
+  'dpop',
   'x-access-proof',
   'content-length',
   'cookie',

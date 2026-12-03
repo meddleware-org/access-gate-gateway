@@ -30,6 +30,8 @@ pub mod gateway;
 pub mod grpc;
 /// Header policy as lists and predicates, with no HTTP library.
 pub mod headers;
+/// The machine credential the Worker presents to a private origin: a signed client assertion, a DPoP proof for each request and the token response (RFC 7523, RFC 9449).
+pub mod machine;
 /// Client identity for rate limiting (a key, never an authenticator).
 pub mod net;
 /// Canonical origin checks, and origin comparison for the request-loop guard.

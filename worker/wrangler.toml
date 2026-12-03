@@ -77,6 +77,16 @@ MAX_BODY_BYTES = "100000000"
 # Total deadline for one upstream exchange (body in, response out). The redemption lease below must
 # outlive it (checked at startup), so a lease cannot lapse mid-upload.
 UPSTREAM_TIMEOUT_SECS = "600"
+# The machine credential (ADR-0016 stage 7). Inert until the SECRET UPSTREAM_OIDC_KEY (the private ES256 JWK of the client below) is set: with it, every upstream
+# request also carries `Authorization: DPoP <token>` and a proof, which relay-origin-proxy verifies. These values are public (the issuer and the client's id).
+# `wrangler secret put UPSTREAM_OIDC_KEY`, or the GitHub secret of the same name (the Deploy Worker (Rust) workflow applies it).
+UPSTREAM_OIDC_TOKEN_URL = "https://accounts.meddleware.co.uk/realms/meddleware/protocol/openid-connect/token"
+UPSTREAM_OIDC_ISSUER = "https://accounts.meddleware.co.uk/realms/meddleware"
+UPSTREAM_OIDC_CLIENT_ID = "relay-worker"
+UPSTREAM_OIDC_SCOPE = "relay:upload"
+# Rollout only: while the origin does not yet require the credential, a failed token request is logged and the upload goes on with the Access headers alone.
+# Remove this line (default false: fail closed) when the origin verifier is in the path.
+UPSTREAM_OIDC_OPTIONAL = "true"
 RPC_TIMEOUT_SECS = "15"
 # Per-client-IP budget for gated requests, checked before signature verification.
 GATED_PREAUTH_RATE_LIMIT_PER_MIN = "120"

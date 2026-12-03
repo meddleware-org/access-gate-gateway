@@ -6,6 +6,13 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.36 - 2026-12-03
+
+- The Rust Worker can present a **machine credential** to its upstream (ADR-0016 stage 7): with the secret `UPSTREAM_OIDC_KEY` (the private ES256 JWK of the client `relay-worker`) set, every upstream request also carries `Authorization: DPoP <token>` and a DPoP proof made for exactly that request (RFC 9449), next to `UPSTREAM_AUTH_HEADERS`. The token comes from the platform's identity provider with a signed client assertion (`private_key_jwt`, RFC 7523) and is kept for its five-minute life; the DPoP key is made per isolate and never stored. The new core module `machine` builds the documents (pure, deterministic, 10 tests); the Worker adds the token request and the cache. Without the key nothing changes; a key without its companion variables, or a malformed one, is refused at start-up. `UPSTREAM_OIDC_OPTIONAL=true` (the `wrangler.toml` default during the rollout) lets an upload go on with the Access headers alone when no token can be had.
+- A client's own `DPoP` request header is now dropped before forwarding, like `Authorization` (both Workers).
+- `access-gate-gateway-ci check-upstream-oidc` validates the key with the Worker's own parser before a deploy; the Deploy Worker (Rust) workflow runs it and applies `UPSTREAM_OIDC_KEY` together with `UPSTREAM_AUTH_HEADERS` in one version (`versions secret bulk`).
+- Tests: 10 for the core module, one for the settings, one for the CI check, and a black-box suite (`worker/tests/machine.test.mjs`) in which stand-ins for the identity provider and the origin verify the assertion, the proofs, the `ath`, the address and the replacement of a client-supplied `DPoP` for real.
+
 ## 0.0.35 - 2026-11-27
 
 - The distroless base image of the gateway image is updated to the digest that fixes the libzstd advisory (0.0.34's image failed its scan and was not signed; the 0.0.34 crates and npm package are unchanged by this).
