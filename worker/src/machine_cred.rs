@@ -74,13 +74,16 @@ fn dpop_key() -> Result<Rc<DpopKey>> {
 
 /// A usable token: the cached one, or a new one from the provider.
 async fn token(oidc: &UpstreamOidc, dpop: &DpopKey) -> Result<Token> {
+    // One clock reading for the whole decision; then the cached token, while it has enough life left.
     let now = now_secs();
     if let Some(t) = STATE.with(|s| s.borrow().as_ref().and_then(|st| st.token.clone())) {
         if t.usable_at(now) {
             return Ok(t);
         }
     }
+    // Otherwise ask the provider; two requests racing here both ask, which is harmless (the later token replaces the earlier).
     let fresh = request_token(oidc, dpop, now).await?;
+    // Keep it for the requests that follow in this isolate.
     STATE.with(|s| {
         if let Some(st) = s.borrow_mut().as_mut() {
             st.token = Some(fresh.clone());
@@ -91,9 +94,12 @@ async fn token(oidc: &UpstreamOidc, dpop: &DpopKey) -> Result<Token> {
 
 /// One token request to the provider: a client-credentials grant, authenticated by a signed assertion, with a DPoP proof so the token is bound to this isolate's key.
 async fn request_token(oidc: &UpstreamOidc, dpop: &DpopKey, now: u64) -> Result<Token> {
+    // The long-lived key is parsed here, once per token request (about every four and a half minutes), so no parsed copy of it lives longer than the request.
     let key = MachineKey::from_jwk(&oidc.key_jwk)?;
+    // The client assertion proves who we are; the proof shows which throw-away key the token must be bound to.
     let assertion = key.client_assertion(&oidc.client_id, &oidc.issuer, now, &jti()?)?;
     let proof = dpop.proof("POST", &oidc.token_url, None, now, &jti()?)?;
+    // The request headers: a form body, JSON back, and the DPoP proof for the token request.
     let headers = web_sys::Headers::new().map_err(js)?;
     headers
         .set("content-type", "application/x-www-form-urlencoded")
@@ -113,12 +119,14 @@ async fn request_token(oidc: &UpstreamOidc, dpop: &DpopKey, now: u64) -> Result<
     init.set_signal(Some(&web_sys::AbortSignal::timeout_with_u32(
         TOKEN_TIMEOUT_MS,
     )));
+    // The request, and the global scope that can send it (a Worker has no `window`).
     let request = web_sys::Request::new_with_str_and_init(&oidc.token_url, &init).map_err(js)?;
     let global: web_sys::WorkerGlobalScope = js_sys::global().unchecked_into();
     let response: web_sys::Response = JsFuture::from(global.fetch_with_request(&request))
         .await
         .map_err(|_| anyhow!("the token endpoint could not be reached"))?
         .unchecked_into();
+    // The status is only for the log; the body decides.
     let status = response.status();
     let text = JsFuture::from(response.text().map_err(js)?)
         .await
@@ -145,6 +153,7 @@ fn js(e: wasm_bindgen::JsValue) -> anyhow::Error {
 /// # Errors
 /// The token could not be had (the provider is unreachable or refused), or `url` is not an absolute http(s) URL.
 pub async fn headers(oidc: &UpstreamOidc, method: &str, url: &str) -> Result<(String, String)> {
+    // The isolate's key, then a token bound to it.
     let dpop = dpop_key()?;
     let t = token(oidc, &dpop).await?;
     // A proof per request: a new `jti` and time, the method, the address without its query, and the hash of this token.

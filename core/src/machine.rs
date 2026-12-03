@@ -167,12 +167,15 @@ impl DpopKey {
         now: u64,
         jti: &str,
     ) -> Result<String> {
+        // The header carries the PUBLIC key, so the verifier can check the signature without a registry; it never carries `d`.
         let header = json!({"alg": "ES256", "typ": "dpop+jwt", "jwk": {"kty": "EC", "crv": "P-256", "x": self.x, "y": self.y}});
+        // The claims every proof has: a unique id, the method and address it is for, and the time it was made.
         let mut claims = json!({"jti": jti, "htm": method, "htu": dpop_htu(url)?, "iat": now});
         if let (Some(token), Some(map)) = (access_token, claims.as_object_mut()) {
             // `ath`: the hash of the access token, which ties the proof to this token (RFC 9449 §4.2).
             map.insert("ath".into(), json!(b64(&Sha256::digest(token.as_bytes()))));
         }
+        // Signed with the throw-away key whose public half is in the header.
         sign_jws(&self.key, &header, &claims)
     }
 }
@@ -201,10 +204,13 @@ pub fn dpop_htu(url: &str) -> Result<String> {
 /// Percent-encode `text` for an `application/x-www-form-urlencoded` value (only unreserved characters stay as they are).
 fn form_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    // Work byte by byte, so a multi-byte character becomes several `%XX` escapes, as the form encoding requires.
     for byte in text.bytes() {
+        // RFC 3986 unreserved characters are safe as they are.
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             out.push(char::from(byte));
         } else {
+            // Everything else is escaped in upper-case hex.
             out.push_str(&format!("%{byte:02X}"));
         }
     }
@@ -264,17 +270,21 @@ impl Token {
 /// # Errors
 /// Not JSON, an error response, no `access_token`, a `token_type` other than `DPoP`, or no usable `expires_in`.
 pub fn parse_token_response(body: &str, now: u64) -> Result<Token> {
+    // Parse first: a proxy's HTML error page or an empty body is not a token response.
     let v: Value =
         serde_json::from_str(body).map_err(|_| anyhow!("the token response is not JSON"))?;
+    // An OAuth error response (RFC 6749 §5.2) is reported by its code alone.
     if let Some(error) = v.get("error").and_then(Value::as_str) {
         // Only the error code (a fixed vocabulary), never the free-text description, goes into the message.
         bail!("the provider refused the token request: {error}");
     }
+    // The token itself, which must be present and non-empty.
     let access_token = v
         .get("access_token")
         .and_then(Value::as_str)
         .filter(|t| !t.is_empty())
         .context("the response has no access_token")?;
+    // A Bearer token would not be bound to our key and would be useless (or worse, replayable) at the origin: refuse it.
     if !v
         .get("token_type")
         .and_then(Value::as_str)
@@ -282,6 +292,7 @@ pub fn parse_token_response(body: &str, now: u64) -> Result<Token> {
     {
         bail!("the token is not a DPoP token");
     }
+    // Without a positive lifetime the cache could not know when to replace the token.
     let lifetime = v
         .get("expires_in")
         .and_then(Value::as_u64)
