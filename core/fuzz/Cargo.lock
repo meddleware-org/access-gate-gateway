@@ -16,6 +16,7 @@ dependencies = [
  "k256",
  "p256",
  "serde_json",
+ "sha2 0.11.1",
 ]
 
 [[package]]
