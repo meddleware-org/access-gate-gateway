@@ -14,6 +14,9 @@ updates:
       - dependency-name: "typescript"
         # Major versions are not proposed automatically: they are taken by hand.
         update-types: ["version-update:semver-major"]
+      # @mysten/sui 3 is a fleet-wide move with the Seal, Walrus and wallet packages, not a bot's (FU-0229).
+      - dependency-name: "@mysten/sui"
+        update-types: ["version-update:semver-major"]
     # Minor and patch updates are grouped into one pull request each week.
     groups:
       npm-minor-patch:
@@ -25,6 +28,10 @@ updates:
       # Check for updates once a week.
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # @mysten/sui 3 is a fleet-wide move with the Seal, Walrus and wallet packages, not a bot's (FU-0229).
+      - dependency-name: "@mysten/sui"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-worker-harness:
         update-types: [minor, patch]
@@ -72,6 +79,9 @@ updates:
     ignore:
       # The fuzz crate follows the core crate's base64 (0.22): the same 0.x minor and major are declined here (D52), or the fuzz target would test another version.
       - dependency-name: "base64"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # getrandom 0.2 to 0.4 is a breaking move of a 0.x crate the core crate also depends on (D147): taken by hand, with the core crate, not by the fuzz entry alone.
+      - dependency-name: "getrandom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       cargo-fuzz-minor-patch:
