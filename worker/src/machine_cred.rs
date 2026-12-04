@@ -106,6 +106,13 @@ async fn request_token(oidc: &UpstreamOidc, dpop: &DpopKey, now: u64) -> Result<
         .map_err(js)?;
     headers.set("accept", "application/json").map_err(js)?;
     headers.set("dpop", &proof).map_err(js)?;
+    // A Worker's own `fetch` sends no `User-Agent`, and the platform's edge rules refuse a request without one (a browser always sends one), so the token request names this software.
+    headers
+        .set(
+            "user-agent",
+            concat!("access-gate-gateway/", env!("CARGO_PKG_VERSION")),
+        )
+        .map_err(js)?;
     let init = web_sys::RequestInit::new();
     init.set_method("POST");
     init.set_headers(&headers);

@@ -6,6 +6,10 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.37 - 2026-12-04
+
+- The token request to the identity provider now carries `User-Agent: access-gate-gateway/<version>`. A Worker's `fetch` sends no `User-Agent` of its own, and the platform's edge rule that refuses a request without one (every browser sends one) blocked all token requests, so the machine credential of 0.0.36 was never presented (an upload still passed through the Access headers while `UPSTREAM_OIDC_OPTIONAL` was on). The black-box suite's identity-provider stand-in now requires it.
+
 ## 0.0.36 - 2026-12-03
 
 - The Rust Worker can present a **machine credential** to its upstream (ADR-0016 stage 7): with the secret `UPSTREAM_OIDC_KEY` (the private ES256 JWK of the client `relay-worker`) set, every upstream request also carries `Authorization: DPoP <token>` and a DPoP proof made for exactly that request (RFC 9449), next to `UPSTREAM_AUTH_HEADERS`. The token comes from the platform's identity provider with a signed client assertion (`private_key_jwt`, RFC 7523) and is kept for its five-minute life; the DPoP key is made per isolate and never stored. The new core module `machine` builds the documents (pure, deterministic, 10 tests); the Worker adds the token request and the cache. Without the key nothing changes; a key without its companion variables, or a malformed one, is refused at start-up. `UPSTREAM_OIDC_OPTIONAL=true` (the `wrangler.toml` default during the rollout) lets an upload go on with the Access headers alone when no token can be had.

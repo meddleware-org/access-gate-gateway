@@ -2,6 +2,10 @@
 
 All notable changes to `@meddleware/nft-gate-gateway` are documented here.
 
+## [0.0.37] - 2026-12-04
+
+- Version kept in step with the Rust release (the Rust Worker's token request now names its software in a `User-Agent`); no change to this Worker.
+
 ## [0.0.36] - 2026-12-03
 
 ### Changed

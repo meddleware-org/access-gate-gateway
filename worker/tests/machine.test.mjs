@@ -59,6 +59,8 @@ async function startProvider() {
       assert.ok(a.claims.exp - a.claims.iat <= 60 && a.claims.exp > Math.floor(Date.now() / 1000) - 5)
       assert.ok(!state.jtis.has(a.claims.jti), 'assertion ids are never reused')
       state.jtis.add(a.claims.jti)
+      // The request names this software: a Worker's fetch sends none of its own, and the zone's rules refuse a request without a User-Agent.
+      assert.match(req.headers['user-agent'] ?? '', /^access-gate-gateway\/\d+\.\d+\.\d+$/)
       // The DPoP proof for the token request: its key is the one the token gets bound to.
       const d = openDpop(req.headers.dpop)
       assert.equal(d.header.typ, 'dpop+jwt')
