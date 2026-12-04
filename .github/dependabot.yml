@@ -30,8 +30,10 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       # @mysten/sui 3 is a fleet-wide move with the Seal, Walrus and wallet packages, not a bot's (FU-0229).
+      # The harness signs the golden proofs with @mysten/sui, and 2.39.x fails every golden-signature and proof test under workerd on Node 26 (2.38.0 passes), so the
+      # harness stays at 2.38.0 until that is understood (FU-0232).
       - dependency-name: "@mysten/sui"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       npm-worker-harness:
         update-types: [minor, patch]
