@@ -34,7 +34,7 @@
   "dependencies": {
     "@meddleware/access-gate-client": "^0.0.14",
     "@meddleware/access-gate-gateway-client": "^0.0.23",
-    "@mysten/sui": "^2.33.1",
+    "@mysten/sui": "^3.0.1",
     "@noble/curves": "~2.4.0",
     "@noble/hashes": "~2.4.0"
   },
