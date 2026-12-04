@@ -43,8 +43,9 @@ updates:
       # Same for the Redis client, and for base64 below (D52).
       - dependency-name: "redis"
         update-types: ["version-update:semver-major"]
+      # base64 is a 0.x crate: its 0.22 to 0.23 move is a "minor" to Dependabot but breaking, so both kinds are declined (D52).
       - dependency-name: "base64"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # A minor version of a 0.x crate can change its API (semver), so the signature crates' minor updates are taken by hand as well
       # (D147; lifted for one crate by moving it deliberately, with the tests passing).
       - dependency-name: "k256"
@@ -68,6 +69,10 @@ updates:
       # Check for updates once a week.
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # The fuzz crate follows the core crate's base64 (0.22): the same 0.x minor and major are declined here (D52), or the fuzz target would test another version.
+      - dependency-name: "base64"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       cargo-fuzz-minor-patch:
         update-types: [minor, patch]
