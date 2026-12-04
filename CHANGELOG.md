@@ -6,7 +6,10 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.38 - 2026-12-04
+
 - The deploy's origin check (`report-origin-check`) accepts the origin verifier's `401` with a `WWW-Authenticate: DPoP` challenge (and no `cf-access-domain`) as a pass: only a request that Access let through can get that answer, so the service token is accepted. Without this the Worker could not be deployed once the relay origin sat behind the verifier (ADR-0016 stage 7). The same status from Access, or with any other challenge, still fails the deploy.
+- **Fail closed:** `UPSTREAM_OIDC_OPTIONAL` is no longer set in `wrangler.toml`. The relay origin is behind the origin verifier (ADR-0016 stage 7), which refuses a request without a valid token, so a Worker that cannot get a token now answers 502 instead of sending an upload that is refused. The flag stays in the code for a future rollout.
 
 ## 0.0.37 - 2026-12-04
 

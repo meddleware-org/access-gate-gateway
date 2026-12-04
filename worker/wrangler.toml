@@ -84,9 +84,8 @@ UPSTREAM_OIDC_TOKEN_URL = "https://accounts.meddleware.co.uk/realms/meddleware/p
 UPSTREAM_OIDC_ISSUER = "https://accounts.meddleware.co.uk/realms/meddleware"
 UPSTREAM_OIDC_CLIENT_ID = "relay-worker"
 UPSTREAM_OIDC_SCOPE = "relay:upload"
-# Rollout only: while the origin does not yet require the credential, a failed token request is logged and the upload goes on with the Access headers alone.
-# Remove this line (default false: fail closed) when the origin verifier is in the path.
-UPSTREAM_OIDC_OPTIONAL = "true"
+# UPSTREAM_OIDC_OPTIONAL is not set (default false, fail closed): the origin verifier is in the path, so a request without a token is refused there anyway,
+# and a failed token request is a 502 here rather than an upload that cannot succeed.
 RPC_TIMEOUT_SECS = "15"
 # Per-client-IP budget for gated requests, checked before signature verification.
 GATED_PREAUTH_RATE_LIMIT_PER_MIN = "120"
