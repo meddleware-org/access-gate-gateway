@@ -6,6 +6,8 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+- The deploy's origin check (`report-origin-check`) accepts the origin verifier's `401` with a `WWW-Authenticate: DPoP` challenge (and no `cf-access-domain`) as a pass: only a request that Access let through can get that answer, so the service token is accepted. Without this the Worker could not be deployed once the relay origin sat behind the verifier (ADR-0016 stage 7). The same status from Access, or with any other challenge, still fails the deploy.
+
 ## 0.0.37 - 2026-12-04
 
 - The token request to the identity provider now carries `User-Agent: access-gate-gateway/<version>`. A Worker's `fetch` sends no `User-Agent` of its own, and the platform's edge rule that refuses a request without one (every browser sends one) blocked all token requests, so the machine credential of 0.0.36 was never presented (an upload still passed through the Access headers while `UPSTREAM_OIDC_OPTIONAL` was on). The black-box suite's identity-provider stand-in now requires it.

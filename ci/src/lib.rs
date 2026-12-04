@@ -169,6 +169,14 @@ pub fn report_origin_check(
     if (200..300).contains(&status) {
         return (out, false);
     }
+    // The origin verifier (ADR-0016 stage 7) answers a request that carries only the Access headers with 401 and a `DPoP` challenge. That answer can come only after Access let the request in, so the service token is accepted; the machine credential is what the verifier wants next (the Worker's own job, not this probe's).
+    if status == 401
+        && get(headers, "cf-access-domain").is_none()
+        && get(headers, "www-authenticate").is_some_and(|v| v.starts_with("DPoP"))
+    {
+        out.push("  the origin verifier answered (Access accepted the service token; the verifier asks for the machine credential)".to_string());
+        return (out, false);
+    }
     for h in [
         "server",
         "cf-mitigated",
@@ -444,6 +452,33 @@ mod tests {
     }
 
     // The cases of gateway-workers/test/origin-lock.test.ts, one for one.
+    /// The origin verifier's DPoP challenge means Access let the request through, so the deploy goes on; the same status from Access itself, or with another challenge, still fails.
+    #[test]
+    fn the_verifiers_dpop_challenge_passes_the_origin_check() {
+        let (l, fail) = report_origin_check(
+            "o.example",
+            401,
+            &h(&[("www-authenticate", "DPoP error=\"invalid_token\"")]),
+            "",
+        );
+        assert!(!fail, "{l:?}");
+        let (_, fail) = report_origin_check(
+            "o.example",
+            401,
+            &h(&[
+                ("www-authenticate", "DPoP error=\"invalid_token\""),
+                ("cf-access-domain", "t.cloudflareaccess.com"),
+            ]),
+            "",
+        );
+        assert!(fail);
+        let (_, fail) =
+            report_origin_check("o.example", 401, &h(&[("www-authenticate", "Bearer")]), "");
+        assert!(fail);
+        let (_, fail) = report_origin_check("o.example", 401, &[], "");
+        assert!(fail);
+    }
+
     /// Access 401 or 403 is locked.
     #[test]
     fn access_401_or_403_is_locked() {
