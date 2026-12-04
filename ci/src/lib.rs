@@ -455,13 +455,16 @@ mod tests {
     /// The origin verifier's DPoP challenge means Access let the request through, so the deploy goes on; the same status from Access itself, or with another challenge, still fails.
     #[test]
     fn the_verifiers_dpop_challenge_passes_the_origin_check() {
+        // The verifier's own answer (401, a DPoP challenge, no Access header) passes the check.
         let (l, fail) = report_origin_check(
             "o.example",
             401,
             &h(&[("www-authenticate", "DPoP error=\"invalid_token\"")]),
             "",
         );
+        // Print the log lines if the assertion fails.
         assert!(!fail, "{l:?}");
+        // The same challenge next to an Access header did not come from the verifier, so it fails.
         let (_, fail) = report_origin_check(
             "o.example",
             401,
@@ -472,9 +475,11 @@ mod tests {
             "",
         );
         assert!(fail);
+        // A different challenge scheme is not the verifier's, so it fails.
         let (_, fail) =
             report_origin_check("o.example", 401, &h(&[("www-authenticate", "Bearer")]), "");
         assert!(fail);
+        // A bare 401 is a plain rejection, so it fails.
         let (_, fail) = report_origin_check("o.example", 401, &[], "");
         assert!(fail);
     }
