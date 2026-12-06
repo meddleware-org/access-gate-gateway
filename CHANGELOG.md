@@ -6,6 +6,8 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+- The Worker test harness moves from `@mysten/sui` 2.38.0 to 2.39.1 (it signs the golden proofs; nothing shipped contains it). All 192 suites pass on Node 26 locally; the failure that held the pin back (FU-0232) did not reproduce. Dependabot may propose minors for `worker/` again.
+
 ## 0.0.39 - 2026-12-06
 
 - The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:46bae195…` (Debian 13.8, OpenSSL 3.5.10): it fixes CVE-2026-107494 and CVE-2026-124709 in `libssl3t64`, which the image scan refused in the old base (workspace FU-0227).
