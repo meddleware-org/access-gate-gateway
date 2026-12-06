@@ -6,6 +6,11 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.39 - 2026-12-06
+
+- The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:46bae195…` (Debian 13.8, OpenSSL 3.5.10): it fixes CVE-2026-107494 and CVE-2026-124709 in `libssl3t64`, which the image scan refused in the old base (workspace FU-0227).
+- Dependency updates (Rust crates, the Rust toolchain image, the Workers' npm packages); the Worker harness stays on `@mysten/sui` 2.38.0 (2.39 fails the golden tests on Node 26, FU-0232). No behaviour change.
+
 ## 0.0.38 - 2026-12-04
 
 - The deploy's origin check (`report-origin-check`) accepts the origin verifier's `401` with a `WWW-Authenticate: DPoP` challenge (and no `cf-access-domain`) as a pass: only a request that Access let through can get that answer, so the service token is accepted. Without this the Worker could not be deployed once the relay origin sat behind the verifier (ADR-0016 stage 7). The same status from Access, or with any other challenge, still fails the deploy.

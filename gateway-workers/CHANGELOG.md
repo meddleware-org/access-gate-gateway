@@ -2,6 +2,10 @@
 
 All notable changes to `@meddleware/nft-gate-gateway` are documented here.
 
+## [0.0.39] - 2026-12-06
+
+- Version kept in step with the Rust release (a new base image and dependency updates); no change to this Worker.
+
 ## [0.0.38] - 2026-12-04
 
 - Version kept in step with the Rust release (the Rust Worker now fails closed without a machine credential); no change to this Worker.
