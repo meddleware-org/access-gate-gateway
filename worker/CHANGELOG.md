@@ -5,6 +5,10 @@ repository (one version for every artifact).
 
 ## [Unreleased]
 
+### Added
+
+- Refused requests (401, 403, 409, 429) log one line `denied status=… reason=…` (the stable code, else the client-visible sentence; no address, proof, token, IP or path), and `[observability]` turns Workers Logs on with invocation logs off (FU-0034, D166).
+
 ### Security
 
 - `core`: the gRPC-web trailer parser no longer panics when byte 12 of a trailer line falls inside a multi-byte character (found by the new `core/fuzz` `grpc` target); the protobuf length varint is converted with `usize::try_from` (it was truncated on wasm32); `clippy::string_slice` is denied for non-test core code. Not deployed.

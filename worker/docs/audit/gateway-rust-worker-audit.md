@@ -30,8 +30,8 @@
 **Reviewer:** Internal review
 **Severity ceiling:** High — the Worker is the only paywall in front of the operator's Walrus relay: a verification bypass gives unpaid uploads at the operator's
   cost, and a redemption flaw lets one paid consume buy many uploads. It holds no user funds and signs nothing on-chain, so nothing reaches Critical.
-**Status:** first pass 2026-11-07, Part B pass 2026-11-26 — 16 findings dispositioned (**5 RESOLVED**: F58, F60, F62, F67, F68; **6 MITIGATED**: F51, F53, F54, F55, F57, F59; **1 ACCEPTED-RISK**: F52;
-  **4 DEFERRED**: F61, F63, F64, F65) plus **2 Positive** (F56, F66) — 18 findings, F51–F68. Items that need Cloudflare or the maintainer are follow-ups FU-0029 to FU-0037.
+**Status:** first pass 2026-11-07, Part B pass 2026-11-26 — 16 findings dispositioned (**7 RESOLVED**: F58, F60, F62, F63, F65, F67, F68; **6 MITIGATED**: F51, F53, F54, F55, F57, F59; **1 ACCEPTED-RISK**: F52;
+  **2 DEFERRED**: F61, F64) plus **2 Positive** (F56, F66) — 18 findings, F51–F68. Items that need Cloudflare or the maintainer are follow-ups FU-0029 to FU-0037.
 
 **Toolchain:** `rust-version = "1.91"` for the Worker crate (workers-rs needs it); core and gateway-rust stay at 1.88 (the `msrv` job checks those two)
   **Edition:** 2021
@@ -100,8 +100,7 @@ Sui-client, Walrus, Auth and Proxy lenses to the Worker as it is.
 - **A wasm32-only truncation (F60, Info, RESOLVED)** in the protobuf length (`as usize` on a 32-bit target), fixed with `usize::try_from`.
 - **Stale status text (F62, Info, RESOLVED):** `SECURITY.md`, `README.md`, `AGENTS.md`, `CLAUDE.md` and the `gateway-workers` documents still described the TypeScript
   Worker as live and the Rust Worker as not deployed.
-- **Open, Low:** the Sui RPC response is buffered before its size check (F63), a `304` from the relay becomes a `502` (F65, not shown to occur), and grants and denials are
-  not logged (F64, a decision).
+- **Open, Low:** grants and denials are not logged (F64: decided 2026-12-06, D166, implemented in part, live at the next deploy; the keyed address hash is FU-0258). The Sui RPC response size (F63) and the relay `304` (F65) are resolved.
 
 - **Part B documentation pass, 2026-11-26 (F67, F68, both Low, RESOLVED).** Two rejected `ALLOWED_ORIGINS` / `PUBLIC_PATHS` entries were repeated in the start-up error (core and TypeScript Worker); an exported core function had no caller; Dependabot carried a rule for an image the Dockerfile does not use. Every file of the repository is now annotated to the documentation standard.
 
@@ -379,7 +378,7 @@ could not be run here.
 
 ### F61 — The panic lints of F51 do not cover the shared core
 
-**Severity:** Low   **Disposition:** DEFERRED (`string_slice` is denied now; the remaining sites are guarded and listed)
+**Severity:** Low   **Disposition:** DEFERRED (FU-0263; `string_slice` is denied now; the remaining sites are guarded and listed)
 **Where:** `core/src/` (no `[lints]` in `core/Cargo.toml`); `worker/Cargo.toml` has them.
 
 **Issue:** Running clippy with `unwrap_used`, `expect_used`, `panic`, `indexing_slicing` and `string_slice` as warnings on non-test core code gave 32 sites: `chain.rs` 2 × `cache.lock().unwrap()`
@@ -406,7 +405,7 @@ own history sections are unchanged. The npm package page of `@meddleware/access-
 
 ### F63 — The Sui RPC response is buffered whole before its size is checked
 
-**Severity:** Low   **Disposition:** DEFERRED (FU-0032)
+**Severity:** Low   **Disposition:** RESOLVED 2026-11-13 (FU-0032; in source, live at the next Worker deploy, FU-0031)
 **Where:** `worker/src/transport.rs::post_grpc_web` (`resp.array_buffer()` then `arr.length() > MAX_GRPC_MESSAGE_BYTES`).
 
 **Issue:** The 4 MiB limit is compared after the whole body is in isolate memory; there is no `content-length` pre-check and no counting reader. The RUST lens requires response bodies to be size-bounded and the
@@ -414,23 +413,23 @@ own history sections are unchanged. The npm package page of `@meddleware/access-
 
 **Impact:** A hostile or faulty fullnode can make the isolate buffer up to the platform limit (128 MB) within the 15 s call deadline; the runtime then kills the request (fail closed). Bounded by the deadline and by trusting the fullnode.
 
-**Remediation / evidence:** Exact fix in FU-0032 (content-length check, then a reader that stops at the limit + 1, with a workerd case). Not changed here because the workerd suite that would cover it could not be run in this pass.
+**Remediation / evidence:** Done (FU-0032, closed). Re-read 2026-12-10: `worker/src/transport.rs` (lines 76-113) refuses a `content-length` above `MAX_GRPC_MESSAGE_BYTES`, then reads the body with a `ReadableStreamDefaultReader` chunk by chunk, and on the chunk that would pass the limit calls `controller.abort()` and fails the call, so the isolate never holds more than the limit; FU-0032 records the workerd suite at 187 tests including an oversize-body case that must answer 502 and leave the next call working (not re-run in this pass). The change is in source only: the live Worker was last deployed 2026-10-27 and takes it at the maintainer's next deploy (FU-0031).
 
 ### F64 — Grants and denials are not logged, and `wrangler.toml` has no `[observability]` block
 
-**Severity:** Low   **Disposition:** DEFERRED (decision: OQ3, FU-0034)
-**Where:** `worker/src/lib.rs`, `worker/src/upstream.rs`, `worker/wrangler.toml`; `grep console_` in `worker/src`: only store, commit, misconfiguration, upstream-failure and quota diagnostics.
+**Severity:** Low   **Disposition:** DEFERRED (FU-0034 decided and partly implemented, D166; the keyed address hash is FU-0258; the logging takes effect at the next Worker deploy, FU-0031)
+**Where:** `worker/src/lib.rs`, `worker/src/upstream.rs`, `worker/wrangler.toml`; as first found, `grep console_` in `worker/src` showed only store, commit, misconfiguration, upstream-failure and quota diagnostics.
 
 **Issue:** The AUTH lens's *Audit trail* row wants grants, denials and administrative changes logged with subject, action and outcome (never the credential). The Worker logs none of the decisions, and no `[observability]` setting is committed, so whether
 even the diagnostics are retained depends on a dashboard setting that was not read.
 
 **Impact:** After an incident the operator can see status counts in Cloudflare analytics but not which address was denied for which reason.
 
-**Remediation / evidence:** A decision, not a fix: what to log (a reason code and a truncated address hash, never proofs) and retention. Recorded as OQ3 and FU-0034.
+**Remediation / evidence:** Decided 2026-12-06 (D166, FU-0034, OQ3): the Worker logs denials and errors, never an address; one line per denial with the reason code, plus error-level diagnostics, through Workers Logs, about 7 days on the Free plan, no long-term store. **Implemented in part** (uncommitted in the working tree at the time of this entry, `main` at `e9a8af1`): `json::denial_line` (`worker/src/json.rs:54`) yields `denied status=<n> reason=<code>` for 401, 403, 409 and 429 only and carries no address, proof, token, IP or path (the reason is rendered as a JSON string so it cannot forge a second line); `json_out` logs it (`worker/src/lib.rs:151`); `worker/wrangler.toml:43-51` enables `[observability]` with `invocation_logs = false` (invocation logs would record each request's URL and metadata). `cargo test denial` in `worker/` passes (2 tests: `a_denial_line_names_status_and_reason_only`, `other_replies_are_not_denials`); FU-0034 records the workerd suites at 192 of 192 (not re-run here). **Still open, so F64 stays DEFERRED:** (1) the truncated keyed hash of the claimed address of D166 needs the core's `Denied` value to carry the claim and a `LOG_HMAC_KEY` secret: FU-0258; (2) none of this is live until the maintainer's Worker deploy (FU-0031); (3) retention (about 7 days, Free plan) is to be recorded in the audit and the privacy notice once deployed.
 
 ### F65 — A `304 Not Modified` from the relay is treated as a redirect and becomes a `502`
 
-**Severity:** Low   **Disposition:** DEFERRED (live probe needed: FU-0033)
+**Severity:** Low   **Disposition:** RESOLVED 2026-11-12 (FU-0033: a `304` cannot occur today; revisit only if the relay adds an `ETag`)
 **Where:** `core/src/forward.rs::is_redirect` (`(300..400)`), used by `worker/src/upstream.rs` after the fetch; request validators (`if-none-match`, `if-modified-since`) are not in `REQUEST_STRIP`.
 
 **Issue:** A client revalidating the cached public path `GET /v1/tip-config` sends validators, which are forwarded; if the relay answers `304`, the Worker answers `502 upstream error`. The core test `redirects_are_the_3xx_range` pins `399` as a redirect.
@@ -438,7 +437,7 @@ Whether the relay emits `ETag`/`Last-Modified` for that path was **not verified 
 
 **Impact:** If it occurs: a browser that revalidates after the 60 s edge TTL gets a `502` instead of the tip configuration.
 
-**Remediation / evidence:** Probe the relay's headers; then either strip validators on the upstream request for public paths, or restrict `is_redirect` to 301/302/303/307/308 and pass a `304` through, with a core test and a workerd case (FU-0033).
+**Remediation / evidence:** Probed (FU-0033, closed 2026-11-12): a live `GET /v1/tip-config` through the Worker showed the relay sends no `ETag` or `Last-Modified`, and a conditional GET with `If-None-Match` answers `200`, so the relay never answers `304` and no code change was made. Revisit only if the relay adds validators (then treat `304` as a pass-through in `core::forward::is_redirect`). The options considered were: probe the relay's headers; then either strip validators on the upstream request for public paths, or restrict `is_redirect` to 301/302/303/307/308 and pass a `304` through, with a core test and a workerd case (FU-0033).
 
 ### F66 — Positive: the hand-rolled decoders and the signature entry point are fuzzed
 
@@ -528,7 +527,7 @@ The chain client's tests moved to their own file beside `router_tests.rs`; no te
 | I8 | A paused gate with `pause_blocks_access` admits no one; unrecognised gate JSON denies | `chain.rs::gate_blocks_access` | chain tests | HOLDS |
 | I9 | The body cap is enforced on the declared length (413 before any read) **and** on the streamed bytes (counting transform stream that aborts the upstream request), and the body is never buffered | `forward.rs::preflight`; `upstream.rs::limit_body`, `fixed_length` | `worker/tests/limits.test.mjs`, `stream.test.mjs` (not run here); `forward.rs` tests | HOLDS (code; workerd not run here) |
 | I10 | Memory is not a function of the body size: chunks stay in JS (`byteLength` read, same `Uint8Array` re-enqueued) | `upstream.rs::limit_body` | `stream.test.mjs` + the `/__test/mem` probe (hooks build; not run here) | HOLDS (code-only here) |
-| I11 | Every outbound call has a timeout; every response read is bounded | upstream: `AbortSignal.timeout` (600 s) + `any_signal`; RPC: `AbortSignal.timeout` (15 s); RPC response size is checked **after** buffering | `proxy.test.mjs` (stalled upstream → 504; not run here) | GAP — the RPC size bound is post-hoc: F63 |
+| I11 | Every outbound call has a timeout; every response read is bounded | upstream: `AbortSignal.timeout` (600 s) + `any_signal`; RPC: `AbortSignal.timeout` (15 s); RPC response size is checked on `content-length` and while reading (F63, FU-0032; was after buffering) | `proxy.test.mjs` (stalled upstream → 504; not run here) | HOLDS (code; workerd not re-run here) — the RPC size bound is enforced on the declared length and while reading (F63, FU-0032); live at the next deploy |
 | I12 | The hand-rolled decoders are bounded (frame length, 4 MiB message, varint ≤ 10 bytes, depth 32, required `grpc-status`, no compression) and never panic | `core/src/grpc.rs` | proptests in `grpc.rs`, `grpc` fuzz target (F66), regression tests (F58, F60) | HOLDS (F58, F60 fixed this pass) |
 | I13 | State-store operations are atomic; a Durable Object failure is `503`, never a conflict or an implicit success | `do_state.rs` (single-threaded, no `.await` between read and write); `state.rs::call` (non-200 → `Err`); `gateway.rs::unavailable` | `worker/tests/state.test.mjs`, `router.test.mjs` fault-injection cases (hooks build; not run here) | HOLDS (code; workerd not run here) |
 | I14 | Rate limits are keyed on `CF-Connecting-IP` (IPv6 by /64) or a verified address, never on a client-supplied header; every state-allocating public endpoint (`/v1/challenge`, public paths) is limited; gated requests are limited before signature work | `lib.rs::client_ip`; `net.rs::rate_key`; `gateway.rs::handle`; `do_state.rs::rate_check` | `net.rs`, `gateway.rs` tests; `limits.test.mjs` (not run here). Note: rate windows live in the request's continent shard, so one address can have up to 8 budgets (documented parity with the TypeScript Worker) | HOLDS |
@@ -669,7 +668,7 @@ The response policy is a denylist. It is sufficient for a first-party relay whos
 | request body cap (declared / streamed) | 100,000,000 B (the Free/Pro zone limit); declared → 413 before reading; streamed → counted, abort + 413 | `forward.rs::preflight`; `upstream.rs::limit_body` | `limits.test.mjs`, `stream.test.mjs` (not run here) |
 | concurrent connections / in-flight forwards | platform (isolate memory 128 MB; chunks stay in JS) | platform | `/__test/mem` probe |
 | upstream connect · response · total deadline | one total deadline, 600 s (`UPSTREAM_TIMEOUT_SECS`, 1–3600) → 504 | `upstream.rs::exchange` | `proxy.test.mjs` (not run here) |
-| Sui RPC per call | 15 s (`RPC_TIMEOUT_SECS`, 1–120); size 4 MiB checked after buffering (F63) | `transport.rs` | `chain.test.mjs` (not run here) |
+| Sui RPC per call | 15 s (`RPC_TIMEOUT_SECS`, 1–120); size 4 MiB checked on `content-length` and while reading (F63, FU-0032) | `transport.rs` | `chain.test.mjs` (not run here) |
 | admission-state lifetime (must exceed the total deadline) | lease 900 s > 600 + 30 (startup-checked); retention 30 d ≥ consume age 5 d | `core/src/config.rs` | core config tests |
 | rate limits | challenge 30/min/IP; public 120/min/IP; gated pre-auth 120/min/IP; per address 30/min | Durable Object | `limits.test.mjs` |
 
@@ -757,7 +756,7 @@ The Worker already runs on testnet; "pre-testnet" is therefore the gate it must 
 
 ### pre-testnet
 
-- [x] timeouts on every outbound call — I11; **response bodies bounded: F63 open**
+- [x] timeouts on every outbound call — I11; response bodies bounded on read — F63 (FU-0032; in source, live at the next deploy)
 - [x] low-S and ed25519 rules match the Sui client lens; parity vectors green — I3, I21
 - [x] rate limit keyed on a trusted address; challenge issuer limited; shard names allowlisted — I14, I2
 - [x] origin lock verified positively (deploy) and negatively (daily; 32 of 32 green) — I25; the equality of the check URL and the secret origin is open (FU-0035)
@@ -771,10 +770,10 @@ The Worker already runs on testnet; "pre-testnet" is therefore the gate it must 
 
 - [ ] mainnet `NFT_TYPE`, `GATE_ID`, `NETWORK`, `GATEWAY_ORIGIN`, route and relay from the canonical record — no mainnet `access_gate` is published (FU-0036)
 - [ ] plan tier confirmed against the declared body cap, the CPU budget and the 100,000 requests/day Free limit — FU-0029, FU-0036
-- [ ] deploys gated on CI and a protected environment with reviewers, or the choice recorded as an OQ; token scopes minimal — OQ1, FU-0030
+- [ ] deploys gated on CI and a protected environment with reviewers, or the choice recorded as an OQ; token scopes minimal — the choice is recorded (OQ1, ACCEPTED-RISK single-maintainer, D168); token scope unverified and BLOCKED (FU-0030)
 - [x] cache key normalised (query dropped); CORS sends `Vary: Origin`; errors reveal no configuration — I17, I18, B.PX-1
 - [ ] secrets management verified; Access token expiry tracked — FU-0030, FU-0035
-- [ ] grants and denials logged, or the decision recorded — F64, OQ3
+- [x] grants and denials logged, or the decision recorded — F64, OQ3; decision recorded 2026-12-06 (D166): denials and errors, never an address; implemented in part (denial line and `[observability]`), live at the next deploy (FU-0031), keyed address hash FU-0258
 - [ ] external review (ADR-0009 gate G3: recommended before paid traffic at scale; FU-0018) of the forwarding and verification path — not started (`OPERATOR_TASKS.md`)
 
 ---
@@ -796,7 +795,7 @@ Before the next deploy / at the current gate:
 1. MUST NOT panic on attacker-reachable input — **holds after this pass** (F58 fixed, F60 fixed; core guarded sites reviewed: F61).
 2. MUST verify signatures exactly as Sui accepts them and fail closed on other schemes — **holds** (I3).
 3. MUST enforce the body cap on streamed bytes and the declared length, never buffering the body — **holds** (I9, I10).
-4. MUST put a timeout on every outbound call and bound every response read — **partly holds**: timeouts yes; the RPC response bound is post-hoc (F63, FU-0032).
+4. MUST put a timeout on every outbound call and bound every response read — **holds** in source: timeouts yes; the RPC response is bounded on `content-length` and while reading (F63, FU-0032); live at the next deploy (FU-0031).
 5. MUST keep single-use state atomic, owner-bound and fail-closed — **holds** (I6, I13).
 6. MUST keep the deployed bundle free of test-only code and assert it on the artifact — **holds with the new guard** (F59; first CI run pending).
 7. MUST keep the redemption lease longer than the longest request, checked at startup — **holds** (I28).
@@ -809,7 +808,7 @@ Before mainnet:
 11. MUST publish a mainnet `access_gate` and populate the Worker's mainnet configuration from the canonical record — **open** (FU-0036).
 12. MUST confirm the plan tier against body cap, CPU and the daily request limit — **open** (FU-0029, FU-0036).
 13. MUST record the deploy token's verified scope and expiry, with a reviewer or a recorded choice on the `production` environment — **open** (FU-0030, OQ1).
-14. MUST decide and implement grant/denial logging — **open** (F64, OQ3).
+14. MUST decide and implement grant/denial logging — **decided** (D166) and **partly implemented** (denial line, `[observability]`); the keyed address hash is open (FU-0258); live at the next deploy (F64, OQ3).
 15. MUST move the cross-implementation parity record (the TypeScript audit's B.SC-3 home table) before that audit is closed — **partly done**: the Rust-adapter rows are in B.SC-3 above and the F51–F57 pointers are in the TypeScript audit; the TypeScript column and the table's remaining rows end with `gateway-workers` and must not be relied on after it closes.
 
 **Lens baselines.** RS-M1 holds (F58 fixed); RS-M2 holds; RS-M3 holds (bounded decoders, required status trailers, fuzzed); RS-M4 holds (declared + streamed cap; no buffering; isolate memory is the platform's); RS-M5 partly (F63); RS-M6 holds; RS-M7 holds; RS-M8 holds for logs and `Debug`, graceful shutdown is N/A on Workers; RS-M9 holds (one implementation + vectors).
@@ -831,11 +830,11 @@ SC-M1 N/A (no call targets); SC-M2 holds (full normalised type string); SC-M3 ho
 
 ## Open questions
 
-- **OQ1** Should the `production` environment require a reviewer for Worker deploys, or is the single-maintainer choice (a manual dispatch from `main` only) final? Today: no reviewer, recorded in the TypeScript audit's OQ4; not re-read.
-- **OQ2** After `gateway-workers` is retired, is the differential harness replaced by anything (a recorded fixture run of the last TypeScript Worker, or nothing beyond the shared vectors)?
-- **OQ3** What should the Worker log per grant and denial, and for how long (F64)? Options: (a) nothing beyond diagnostics; (b) a reason code and a truncated address hash with Workers Logs retention; (c) a Logpush destination.
-- **OQ4** Free or Paid at mainnet: the Free plan's 100,000 requests a day is a hard stop under a flood (the quota guard only warns). Decide the threshold at which Paid is bought (`docs/economics/COST_MODEL.md`).
-- **OQ5** Should `304` pass through (F65), or should validators be stripped on public paths?
+- **OQ1** Should the `production` environment require a reviewer for Worker deploys, or is the single-maintainer choice (a manual dispatch from `main` only) final? Today: no reviewer, recorded in the TypeScript audit's OQ4; not re-read. **ACCEPTED-RISK 2026-12-06 (D168):** the `production` environment review stays single-maintainer; a self-review gate adds no control.
+- **OQ2** After `gateway-workers` is retired, is the differential harness replaced by anything (a recorded fixture run of the last TypeScript Worker, or nothing beyond the shared vectors)? **Recommendation (not a decision):** after `gateway-workers` is retired (FU-0089), replace the differential harness with the shared vectors plus a frozen fixture run of the last TypeScript Worker.
+- **OQ3** What should the Worker log per grant and denial, and for how long (F64)? Options: (a) nothing beyond diagnostics; (b) a reason code and a truncated address hash with Workers Logs retention; (c) a Logpush destination. **Decided 2026-12-06 (D166, FU-0034):** a variant of (b): one line per denial with the reason code, no address; Workers Logs, about 7 days on the Free plan, no long-term store. The truncated keyed address hash is FU-0258. Implemented in part (see F64); live at the next Worker deploy (FU-0031).
+- **OQ4** Free or Paid at mainnet: the Free plan's 100,000 requests a day is a hard stop under a flood (the quota guard only warns). Decide the threshold at which Paid is bought (`docs/economics/COST_MODEL.md`). **Recommendation (not a decision):** stay on Free, with a quota alert at 80% of the daily request limit, until revenue exists (FU-0036).
+- **OQ5** Should `304` pass through (F65), or should validators be stripped on public paths? **Answered 2026-11-12 (FU-0033):** neither is needed: the relay sends no validators, so a `304` cannot occur; revisit only if it adds an `ETag`.
 
 ## Risks
 
@@ -863,3 +862,5 @@ SC-M1 N/A (no call targets); SC-M2 holds (full normalised type string); SC-M3 ho
 - 2026-11-26 — Part B documentation pass and first application of the DOCS, RFC, IOP, PRIV and CONF lenses (above, "Part B documentation pass"). Baseline: the last recorded 233 passed (not re-run before the first edit). Every tracked file annotated to the documentation standard; the doc lints denied; `CHANGELOG.md` and `CONTRIBUTING.md` added.
   Found and fixed **F67** (rejected configuration entries repeated in an error) and **F68** (drift). Re-run after editing: `cargo fmt --check`, clippy `-D warnings` (native and wasm32, with and without `test-hooks`), `cargo test --workspace` (235 passed, 3 ignored), and the TypeScript type-check, lint and `npm run test:all` (303 passed, 3 skipped). Not run: the workerd suites, the differential run, the image build, `cargo deny`.
   Counts: 5 RESOLVED (F58, F60, F62, F67, F68), 6 MITIGATED, 1 ACCEPTED-RISK, 4 DEFERRED, 2 Positive; 18 findings, F51–F68.
+
+- 2026-12-10 — triage of F63 to F65 and the open questions against `main` `e9a8af1` plus the uncommitted working tree (the denial logging is not committed yet). Read only; no Cloudflare read, nothing deployed. **F63 RESOLVED** (FU-0032): `worker/src/transport.rs` checks `content-length`, reads with a `ReadableStreamDefaultReader` and aborts the fetch over the limit. **F65 RESOLVED** (FU-0033): a live probe of 2026-11-12 showed the relay sends no validators, so a `304` cannot occur; revisit if the relay adds an `ETag`. **F64** stays DEFERRED: D166 (2026-12-06) decided denials and errors are logged and never an address; implemented in part (`json::denial_line`, `json_out`, `[observability]` with invocation logs off in `wrangler.toml`; `cargo test denial` in `worker/` passes, 2 tests); the keyed address hash is FU-0258; none of it is live until the maintainer's Worker deploy (FU-0031). The deployed Worker is still the 2026-10-27 build, so F63, F58, F60 and F64 are in source only. **Open questions:** OQ1 ACCEPTED-RISK single-maintainer (D168); OQ3 decided (D166); OQ5 answered (FU-0033); OQ2 and OQ4 carry recommendations only (replace the differential harness with shared vectors plus a frozen fixture run; stay on Free with a quota alert at 80%, FU-0036). Section D ticked: response bodies bounded, decision recorded for logging; left BLOCKED: token scope (FU-0030), origin check (FU-0035), plan tier (FU-0036), mainnet record. Counts: 7 RESOLVED (F58, F60, F62, F63, F65, F67, F68), 6 MITIGATED, 1 ACCEPTED-RISK, 2 DEFERRED (F61, F64), 2 Positive; 18 findings. Not run: the workerd suites (FU-0034 records 192 of 192 on 2026-12-06), the differential run, `cargo test --workspace`.

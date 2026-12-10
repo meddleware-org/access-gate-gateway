@@ -47,7 +47,7 @@ COPY . .
 RUN cargo build --release --locked -p access-gate-gateway && strip target/release/access-gate-gateway
 
 # ── Runtime: minimal distroless image ────────────────────────────────────────
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 WORKDIR /app
 COPY --from=builder /src/target/release/access-gate-gateway /app/access-gate-gateway
 # The lockfile makes the image's SBOM list the compiled crates (a stripped binary carries none);

@@ -38,6 +38,18 @@ preview_urls = false
 # Privacy by default: Wrangler sends no usage metrics for this project (overrides a developer's own setting).
 send_metrics = false
 
+# Workers Logs (FU-0034, D166): the Worker's own log lines are kept (a refusal: status and reason code; an error: its diagnostic), about 7 days on the Free plan,
+# with no long-term store. Invocation logs are off: they record each request's URL and metadata, which this Worker's privacy posture does not need.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = false
+persist = true
+
 [build]
 # opt-level "s" keeps the wasm small (the rest of the workspace builds at the release default).
 command = "CARGO_PROFILE_RELEASE_OPT_LEVEL=s worker-build --release"

@@ -1153,7 +1153,7 @@ digest-pinned `rust:1-slim`, which are not compared (a note, not a gap the lens 
 
 ### F30 — Registry credentials are long-lived tokens without a recorded inventory
 
-**Severity:** Info   **Disposition:** DEFERRED (maintainer item: `OPERATOR_TASKS.md` "Image registry credentials — record scope and rotation", before mainnet)
+**Severity:** Info   **Disposition:** DEFERRED (FU-0009: the registry credential inventory and rotation, maintainer item `OPERATOR_TASKS.md` "Image registry credentials — record scope and rotation", before mainnet)
 **Where:** `docker-publish.yml` (`QUAY_TOKEN`, `DOCKERHUB_TOKEN`, `PRIVATE_REGISTRY_TOKEN` secrets).
 
 **Issue:** Quay and Docker Hub do not offer OIDC trusted publishing here. The base §B.2 then requires
@@ -1170,7 +1170,7 @@ it needs push access to one namespace and nothing else.
 
 ### F31 — Runtime credentials have no rotation plan
 
-**Severity:** Low   **Disposition:** DEFERRED (deployment; OQ9 decided (a) 2026-10-19: stay undeployed — nothing is held while undeployed)
+**Severity:** Low   **Disposition:** DEFERRED (contingency, not a defect of the undeployed gateway: OQ9 (a) 2026-10-19 keeps `gateway-rust` undeployed, so nothing is held; it becomes work only at a deployment, and any such deployment is in the scope of the external review, FU-0018)
 **Where:** `UPSTREAM_AUTH_HEADERS`, `SUI_RPC_AUTH_HEADER`, `REDIS_URL` (`src/config.rs`; README env
 table).
 
@@ -1188,7 +1188,7 @@ The Workers gateway's inventory (token name, expiry 2027-09-09, rotation procedu
 
 ### F32 — Deployment manifests, pod security and resource limits are not in this repo
 
-**Severity:** Info   **Disposition:** DEFERRED (deployment; tracked to the platform workspace; OQ9 decided (a) 2026-10-19: stay undeployed)
+**Severity:** Info   **Disposition:** DEFERRED (contingency, not a defect of the undeployed gateway: OQ9 (a) 2026-10-19 keeps `gateway-rust` undeployed, so no manifest exists to review; it becomes work only at a deployment, tracked to the platform workspace, and any such deployment is in the scope of the external review, FU-0018)
 **Where:** n/a. `gateway-rust/CLAUDE.md` points to a nonexistent `infrastructure/k8s/`.
 
 **Issue:** The IMG lens §A *Runtime user & filesystem*, *Health & resources* and *Deployment pinning*,
@@ -1961,13 +1961,13 @@ in front of any upstream if a revisit trigger fires. Items ticked have evidence 
 - [x] redemption lease owner-bound and longer than the body-read and upstream deadlines — F3, F46
 - [x] consumed IDs: none in production code; the live-test defaults name the current package and gate — B.SC-1
 - [x] ABI-drift test green — hermetic wire-format fixtures in CI; the optional live checks passed against testnet on 2026-10-10 (F45)
-- [ ] non-root pod security context, probes and limits; deployment by digest — F32 (manifests absent)
+- [ ] non-root pod security context, probes and limits; deployment by digest — F32 (manifests absent; contingency on a deployment, OQ9 (a); FU-0018)
 - [x] `SECURITY.md` present — root `SECURITY.md`; invariants 4–7 describe the current behaviour
 - [x] lockfile committed; SBOM and cosign on images; CI gates green — B.IMG-1, B.2 (verification command published; the `v0.0.22` run signed and attested; SBOM content not re-fetched: F29)
-- [ ] B.AUTH-1 credential inventory complete — F31 (deployment)
+- [ ] B.AUTH-1 credential inventory complete — F31 (contingency on a deployment, OQ9 (a); FU-0018)
 - [x] dispatcher-level admission-state tests (expiry, stale holder, store outage) and redirect/limit
   tests — `router_tests.rs` (F47)
-- [ ] the negative origin-lock check — F32 (deployment)
+- [ ] the negative origin-lock check — F32 (contingency on a deployment, OQ9 (a); FU-0018; the live Rust Worker's own daily check is a different system)
 - [x] pre-deployment closure of the accepted gaps F17, F21, F26, F46 — fixed in 0.0.22
 
 ### pre-mainnet
@@ -1982,9 +1982,9 @@ in front of any upstream if a revisit trigger fires. Items ticked have evidence 
 - [ ] mainnet `NFT_TYPE`/`GATE_ID`/`NETWORK`/`GATEWAY_ORIGIN` from the canonical record; empty IDs fail
   closed — startup requires all of them (holds); a mainnet `access_gate` is not yet published
   (maintainer: `OPERATOR_TASKS.md` "Mainnet release custody")
-- [ ] registry credential inventory and rotation — F30 (maintainer: `OPERATOR_TASKS.md` "Image registry
+- [ ] registry credential inventory and rotation — F30 (FU-0009; maintainer: `OPERATOR_TASKS.md` "Image registry
   credentials")
-- [ ] secrets management verified; Access token expiry tracked — F31 (deployment)
+- [ ] secrets management verified; Access token expiry tracked — F31 (contingency on a deployment, OQ9 (a); FU-0018)
 - [ ] external review (ADR-0009 gate G3: recommended before paid traffic at scale; FU-0018) — not started (maintainer: `OPERATOR_TASKS.md` "Funding, grants and an external
   audit — after launch")
 
@@ -2446,3 +2446,5 @@ PROXY lens:
 - 2026-10-24 — identifier alignment (`docs/architecture/ADR-0004-identifier-alignment.md`): the shared core verifies `access-gate-gateway:access:v3` and refuses v2 (`decision.rs`), loop marker `Via: 1.1 access-gate-gateway`; `cargo test --workspace` green; the secp256r1 test now normalises S (the verifier's low-S rule, unchanged). Undeployed.
 
 - 2026-11-26 — Part B documentation pass over the whole repository (shared with the `worker` and `gateway-workers` audits); the lens inventories (RFC, IOP, PRIV, CONF, DOCS) and the findings F67 and F68 are in [`gateway-rust-worker-audit.md`](../../../worker/docs/audit/gateway-rust-worker-audit.md). Nothing in this audit's findings changed; the chain client's tests moved to `src/sui_rpc_tests.rs`, and the configuration echo fix (F67) applies to `core/src/config.rs`, which this audit also covers.
+
+- 2026-12-10 — F30 to F32 relabelled; no code read beyond the deployment status, nothing run. `gateway-rust` is still undeployed by OQ9 (a): `post-bootstrap/walrus-storage/base/gateway/README.md` says the directory holds no manifests and `base/kustomization.yaml` excludes it, and no `config/images.yaml` entry exists. F31 and F32 are therefore contingencies of a deployment, not defects of the current state; they now say so and cite FU-0018 (the external review of the gateway, the only follow-up whose scope covers a future deployment of it: FU-0089 retires the TypeScript Worker and FU-0009 is the registry token inventory, so neither fits). No follow-up exists for deploying `gateway-rust` itself; one should be opened if OQ9's revisit trigger fires. F30 (registry credentials) now cites FU-0009, the registry credential inventory and rotation, which is the same task. The Section D lines for F30 to F32 carry the same references. No finding changed severity or status otherwise.

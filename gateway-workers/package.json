@@ -1,6 +1,6 @@
 {
   "name": "@meddleware/access-gate-gateway",
-  "version": "0.0.39",
+  "version": "0.0.40",
   "type": "module",
   "description": "Cloudflare Workers implementation of the access-gate gateway: a wire-identical, drop-in sibling of the Rust gateway that gates any HTTP upstream behind an access_gate NFT.",
   "license": "0BSD",
@@ -32,9 +32,9 @@
     "sync:vectors": "node ../scripts/sync-vectors.mjs"
   },
   "dependencies": {
-    "@meddleware/access-gate-client": "^0.0.14",
-    "@meddleware/access-gate-gateway-client": "^0.0.23",
-    "@mysten/sui": "^2.33.1",
+    "@meddleware/access-gate-client": "^0.0.16",
+    "@meddleware/access-gate-gateway-client": "^0.0.24",
+    "@mysten/sui": "^3.1.1",
     "@noble/curves": "~2.4.0",
     "@noble/hashes": "~2.4.0"
   },

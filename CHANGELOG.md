@@ -6,6 +6,14 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.40 - 2026-12-10
+
+- `Cargo.lock` (and `core/fuzz`): `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650 and 0659: untrusted JSON could overflow the stack), `serde` 1.0.230 (1.0.229 was yanked) and `ecdsa` 0.17.1 (0.17.0 was yanked).
+- The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:14722696…` (glibc 2.41-12+deb13u6): it fixes CVE-2026-136270 in `libc6`.
+- The Worker's test harness and the npm Workers package move to `@mysten/sui` 3.1.1 (the harness signs the golden proofs; nothing shipped contains it) and to `@meddleware/access-gate-client` 0.0.16 and `access-gate-gateway-client` 0.0.24.
+
+- The Worker logs one line per refused request (status and reason code only: never an address, proof, token, IP or path) and enables Workers Logs with invocation logs off (`[observability]` in `worker/wrangler.toml`; about 7 days on the Free plan). It takes effect at the next deploy (FU-0034, D166).
+- CI: the core's tests also run for `i686-unknown-linux-gnu`, which has the 32-bit `usize` of the Worker's wasm32 target (F60, FU-0037).
 - The Worker test harness moves from `@mysten/sui` 2.38.0 to 2.39.1 (it signs the golden proofs; nothing shipped contains it). All 192 suites pass on Node 26 locally; the failure that held the pin back (FU-0232) did not reproduce. Dependabot may propose minors for `worker/` again.
 
 ## 0.0.39 - 2026-12-06

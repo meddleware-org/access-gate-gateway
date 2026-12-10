@@ -43,6 +43,32 @@ pub fn render(value: &Value) -> String {
     out
 }
 
+/// The statuses that are a refusal of the caller: no proof (401), a failed proof (403), a consume already redeemed or leased (409) and a rate limit (429).
+const DENIAL_STATUSES: [u16; 4] = [401, 403, 409, 429];
+
+/// The Workers Logs line for a refused request, or `None` for any other reply (FU-0034, D166).
+///
+/// It names the status and the reason code (`code` when the body has one, else the `error` text, both fixed strings the client sees anyway) and nothing else: no
+/// address, proof, token, IP or path, so the log cannot become a list of wallets. A keyed hash of the claimed address would let repeated denials be
+/// correlated; that needs the core to hand the claim up on a denial and is FU-0258.
+pub fn denial_line(status: u16, body: &Value) -> Option<String> {
+    // Everything that is not a refusal of the caller (a success, a 405, a 5xx with its own diagnostic) leaves no denial line.
+    if !DENIAL_STATUSES.contains(&status) {
+        return None;
+    }
+    // `code` is the stable machine reason (`redeemed`, `leased`); `error` is the client-visible sentence.
+    let reason = body
+        .get("code")
+        .or_else(|| body.get("error"))
+        .and_then(Value::as_str)
+        .unwrap_or("unspecified");
+    // The reason is rendered as a JSON string so a stray newline or quote cannot forge a second log line.
+    Some(format!(
+        "denied status={status} reason={}",
+        Value::String(reason.to_string())
+    ))
+}
+
 /// Unit tests for this module.
 #[cfg(test)]
 mod tests {
@@ -72,5 +98,54 @@ mod tests {
         );
         assert_eq!(render(&json!([1, 2])), "[1,2]");
         assert_eq!(render(&json!({})), "{}");
+    }
+
+    /// A refusal is logged with its status and reason; nothing else is in the line.
+    #[test]
+    fn a_denial_line_names_status_and_reason_only() {
+        // A plain error body logs its sentence.
+        assert_eq!(
+            denial_line(
+                403,
+                &json!({"error": "address does not hold the required access NFT"})
+            )
+            .as_deref(),
+            Some(r#"denied status=403 reason="address does not hold the required access NFT""#)
+        );
+        // A coded reply logs the code, not the sentence.
+        assert_eq!(
+            denial_line(409, &json!({"error": "busy", "code": "leased"})).as_deref(),
+            Some(r#"denied status=409 reason="leased""#)
+        );
+        assert_eq!(
+            denial_line(401, &json!({})).as_deref(),
+            Some(r#"denied status=401 reason="unspecified""#)
+        );
+        assert_eq!(
+            denial_line(429, &json!({"error": "rate limit exceeded"})).as_deref(),
+            Some(r#"denied status=429 reason="rate limit exceeded""#)
+        );
+    }
+
+    /// Only refusals are logged: successes, 405, 5xx (logged elsewhere with their diagnostic) and redirects are not.
+    #[test]
+    fn other_replies_are_not_denials() {
+        for status in [200, 204, 304, 405, 413, 500, 502, 503, 508] {
+            assert_eq!(
+                denial_line(status, &json!({"error": "x"})),
+                None,
+                "{status}"
+            );
+        }
+    }
+
+    /// A reason with a newline or quote stays on one line, escaped.
+    #[test]
+    fn the_reason_cannot_forge_a_second_line() {
+        // The reason carries a newline and a quote: the line must stay one line.
+        let line = denial_line(403, &json!({"error": "a\nfake line\" status=200"})).unwrap();
+        // No raw newline, and the escaped form is present.
+        assert!(!line.contains('\n'));
+        assert!(line.contains(r#"\n"#));
     }
 }

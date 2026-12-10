@@ -70,7 +70,9 @@ use std::rc::Rc;
 use transport::WorkerTransport;
 use upstream::{ProxyRequest, WorkerUpstream};
 use wasm_bindgen::JsValue;
-use worker::{console_error, event, Context, Env, Result, ScheduleContext, ScheduledEvent};
+use worker::{
+    console_error, console_log, event, Context, Env, Result, ScheduleContext, ScheduledEvent,
+};
 
 /// Reads Worker `vars` and secrets (both are plain strings on `env`).
 struct WorkerEnv<'a>(&'a Env);
@@ -144,6 +146,10 @@ fn client_ip(req: &web_sys::Request) -> String {
 fn json_out(r: JsonReply) -> std::result::Result<Out, JsValue> {
     if let Some(d) = &r.diag {
         console_error!("{d}");
+    }
+    // A refusal leaves one line with its status and reason and no address, proof or IP (D166, FU-0034).
+    if let Some(line) = json::denial_line(r.status, &r.body) {
+        console_log!("{line}");
     }
     Out::json(r.status, json::render(&r.body), r.allow)
 }

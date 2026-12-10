@@ -104,13 +104,13 @@ jobs:
   # Worker. This job pins the core ALONE (no hyper, no tokio; its own minimal feature set, which the
   # workspace test above unifies away) and proves it still builds for the Worker's target.
   core:
-    name: access-gate-gateway-core (native tests + wasm32 build)
+    name: access-gate-gateway-core (native and 32-bit tests + wasm32 build)
     runs-on: ubuntu-latest
     steps:
       # Check out the commit this run was triggered for.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the stable toolchain with the wasm32 target
-        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update && rustup default stable
+      - name: Install the stable toolchain with the wasm32 and 32-bit targets
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --target i686-unknown-linux-gnu --no-self-update && rustup default stable
       # Cache the Cargo build output between runs; only pushes to main write it, so pull requests cannot fill the cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -123,6 +123,13 @@ jobs:
       # The Worker runs as wasm32: a native-only dependency in the core would fail here.
       - name: Build for the Worker target
         run: cargo build --locked -p access-gate-gateway-core --target wasm32-unknown-unknown
+      # wasm32 has the same 32-bit `usize` as i686, which the 64-bit native run above never exercises (a length
+      # above u32::MAX must not truncate: grpc::tests::a_field_length_above_u32_max_is_never_truncated, F60,
+      # FU-0037). A 32-bit native test needs the 32-bit C library for the linker; no wasm test runner is added.
+      - name: Install the 32-bit C library for the linker
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-multilib
+      - name: Test (32-bit, core alone)
+        run: cargo test --locked -p access-gate-gateway-core --target i686-unknown-linux-gnu
 
   # The Rust Worker (workers-rs, wasm32). Everything it needs that is downloaded at build time is pinned
   # and checksummed (worker/scripts/fetch-build-tools.sh); worker-build and the wasm-bindgen crate are
