@@ -14,9 +14,6 @@ updates:
       - dependency-name: "typescript"
         # Major versions are not proposed automatically: they are taken by hand.
         update-types: ["version-update:semver-major"]
-      # @mysten/sui 3 is a fleet-wide move with the Seal, Walrus and wallet packages, not a bot's (FU-0229).
-      - dependency-name: "@mysten/sui"
-        update-types: ["version-update:semver-major"]
     # Minor and patch updates are grouped into one pull request each week.
     groups:
       npm-minor-patch:
@@ -28,11 +25,6 @@ updates:
       # Check for updates once a week.
       interval: weekly
     open-pull-requests-limit: 5
-    ignore:
-      # @mysten/sui 3 is a fleet-wide move with the Seal, Walrus and wallet packages, not a bot's (FU-0229).
-      # (FU-0232 closed 2026-12-06: the harness passes all 192 tests on 2.39.1 under Node 26; minors are taken again.)
-      - dependency-name: "@mysten/sui"
-        update-types: ["version-update:semver-major"]
     groups:
       npm-worker-harness:
         update-types: [minor, patch]
