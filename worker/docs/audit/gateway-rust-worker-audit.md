@@ -293,7 +293,7 @@ name for `cutover` (needs `confirm=cutover`) and refuses it for `shadow`. Residu
 
 ### F55 — Rust Worker: CPU time of the wasm Worker on Free is not measurable locally (moved from `gateway-workers` F55; re-verified 2026-11-07)
 
-**Severity:** Medium   **Disposition:** MITIGATED (read at the edge on 2026-10-20; not re-read in this pass: FU-0029)
+**Severity:** Medium   **Disposition:** MITIGATED (read at the edge on 2026-10-20 and 2026-12-10: no `exceededCpu`; p99 comparison inconclusive, see below)
 **Where:** `worker/README.md` ("Runbook", "Measurements"), `worker/scripts/coldstart.mjs`.
 
 **Issue:** The Free plan allows 10 ms of CPU per request; workerd exposes no CPU clock, so the platform's accounting can only be read from a deployment.
@@ -302,7 +302,7 @@ name for `cutover` (needs `confirm=cutover`) and refuses it for `shadow`. Residu
 
 **Remediation / evidence:** The original gate (p99 ≤ 5 ms, p99.9 ≤ 10 ms over a week) was found unachievable by either implementation on 2026-10-20 and revised to "no `exceededCpu`, and Rust p99 no worse than the
 TypeScript Worker's at comparable load" (figures: Rust shadow n=119 p50 2.4 ms, p99 28–31 ms, p99.9 35.5 ms; TypeScript busy hours p50 1.1–1.3 ms, p99 32–38 ms; as recorded in the TypeScript audit,
-**not re-read here**). The post-cutover re-read on real traffic is open (FU-0029). The commented `[limits] cpu_ms = 50` in `wrangler.toml` applies only on Workers Paid.
+**not re-read here**). The post-cutover re-read on real traffic was made on 2026-12-10 (FU-0029) from the Workers analytics (`workersInvocationsAdaptive`, script `access-gate-gateway`, the previous 7 days, read through the Cloudflare API MCP): **n = 132 invocations, 0 errors, 0 `exceededCpu`**, `cpuTimeP50` 2.7 ms, `cpuTimeP99` 54.5 ms, `cpuTimeP999` 59.0 ms, wall-time p99 about 6.7 s (upstream waits, not CPU). The first half of the gate (no `exceededCpu`) holds. The second half (p99 no worse than the TypeScript Worker's at comparable load) is **not shown**: 54.5 ms is above the 28–31 ms of the 2026-10-20 shadow read and the TypeScript 32–38 ms, but with n = 132 the p99 is the slowest one or two requests (a cold start compiling the wasm is the likely cause, not read), so the figure is a bound and not a trend. Re-read after the next deploy (FU-0089 needs a week of its traffic). The commented `[limits] cpu_ms = 50` in `wrangler.toml` applies only on Workers Paid.
 
 ### F56 — Positive: the Rust Worker is held to the TypeScript Worker's behaviour by a differential run and ports of its tests (moved from `gateway-workers` F56; re-verified 2026-11-07)
 
@@ -547,7 +547,7 @@ The chain client's tests moved to their own file beside `router_tests.rs`; no te
 | I28 | The redemption lease outlives the longest request (checked at startup): `REDEMPTION_LEASE_TTL_SECS` (900) > `UPSTREAM_TIMEOUT_SECS` (600) + `BODY_READ_TIMEOUT_SECS` (30); retention (30 d) ≥ consume age (5 d) | `core/src/config.rs::from_env` | core config tests | HOLDS |
 | I29 | The Durable Object class, migration tag, instance names and schema are unchanged across deploys | `wrangler.toml`; `do_state.rs`; `region.rs` | `state.test.mjs` upgrade test (not run here) | HOLDS (code-only here) — F54 |
 | I30 | The deployed bundle contains no `test-hooks` code | `#[cfg(feature = "test-hooks")]` gates; `assert-prod-build.sh` | the guard on the local artifacts (Section: Environment); CI step added | HOLDS (guard added this pass, first CI run pending) — F57, F59 |
-| I31 | The Worker's CPU per request fits the plan's budget | wasm size, `opt-level = "s"`; commented `[limits] cpu_ms` for Paid | edge percentiles of 2026-10-20 only | GAP (not verifiable locally; not re-read) — F55, FU-0029 |
+| I31 | The Worker's CPU per request fits the plan's budget | wasm size, `opt-level = "s"`; commented `[limits] cpu_ms` for Paid | edge percentiles of 2026-10-20 and 2026-12-10 (n = 132, 0 `exceededCpu`, p99 54.5 ms) | PARTIAL (no `exceededCpu`; p99 comparison inconclusive; re-read after the next deploy) — F55, FU-0029 |
 
 ---
 

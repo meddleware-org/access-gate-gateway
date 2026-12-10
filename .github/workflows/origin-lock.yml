@@ -68,3 +68,24 @@ jobs:
         env:
           UPSTREAM_CHECK_URL: ${{ vars.UPSTREAM_CHECK_URL }}
         run: bash scripts/check-origin-locked.sh
+
+      # The origin probed above must be the origin the Worker really calls (FU-0035, invariant I27): compare the host of the
+      # secret UPSTREAM_URL with the host of the variable UPSTREAM_CHECK_URL. Only "equal" or "different" is printed, never a value.
+      # A pull request gets no secrets, so there the comparison is skipped; a scheduled or manual run fails when the secret is
+      # missing. If the secret moves into the `production` environment (FU-0030), add `environment: production` to this job.
+      - name: The probed origin is the Worker's origin
+        env:
+          UPSTREAM_URL: ${{ secrets.UPSTREAM_URL }}
+          UPSTREAM_CHECK_URL: ${{ vars.UPSTREAM_CHECK_URL }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$UPSTREAM_URL" ]; then
+            if [ "$EVENT" = pull_request ]; then echo "::notice::No secrets on a pull request; origin comparison skipped."; exit 0; fi
+            echo "::error::UPSTREAM_URL is not readable by this job (moved to an environment? add environment: production)."; exit 1
+          fi
+          host() { printf '%s' "${1#*://}" | cut -d/ -f1 | cut -d@ -f2 | tr 'A-Z' 'a-z'; }
+          if [ "$(host "$UPSTREAM_URL")" = "$(host "$UPSTREAM_CHECK_URL")" ]; then
+            echo "The Worker's origin and the probed origin are the same host."
+          else
+            echo "::error::UPSTREAM_URL and UPSTREAM_CHECK_URL name different hosts: the lock check is probing the wrong origin."; exit 1
+          fi
