@@ -33,7 +33,8 @@ const consumeTx = (sender, gate, ageMs, success = true) => {
     str(4, `${NFT_PKG}::access_gate::AccessConsumedEvent`),
     len(6, structOf([['gate_id', strVal(gate)], ['timestamp_ms', strVal(String(Date.now() - ageMs))]])),
   ])
-  return len(1, Buffer.concat([len(4, len(4, success ? uint(1, 1) : Buffer.alloc(0))), len(5, len(3, ev))]))
+  // ExecutedTransaction: transaction (2) carries the sender (field 5), which @mysten/sui 3 requires of every transaction it reads (a real node always sends it); effects (4) the status; events (5) the events.
+  return len(1, Buffer.concat([len(2, str(5, sender)), len(4, len(4, success ? uint(1, 1) : Buffer.alloc(0))), len(5, len(3, ev))]))
 }
 const ownedList = (gate) => len(1, objectMsg('0x' + 'ab'.repeat(32), `${NFT_PKG}::access_gate::SoulboundAccessNFT`, structOf([['data', structOf([['gate_id', strVal(gate)], ['variant', structOf([['@variant', strVal('UnlimitedPass')]])]])]])))
 

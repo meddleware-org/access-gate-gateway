@@ -10,6 +10,7 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 - `Cargo.lock` (and `core/fuzz`): `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650 and 0659: untrusted JSON could overflow the stack), `serde` 1.0.230 (1.0.229 was yanked) and `ecdsa` 0.17.1 (0.17.0 was yanked).
 - The runtime base is the distroless `cc-debian13:nonroot` rebuild `sha256:14722696…` (glibc 2.41-12+deb13u6): it fixes CVE-2026-136270 in `libc6`.
+- The test fullnode stub (`worker/tests/lib/stubs.mjs`) now sends the transaction's `sender` in `GetTransaction`: `@mysten/sui` 3 refuses a transaction without one (a real node always sends it), which made the TypeScript Worker answer 502 in the differential run.
 - The Worker's test harness and the npm Workers package move to `@mysten/sui` 3.1.1 (the harness signs the golden proofs; nothing shipped contains it) and to `@meddleware/access-gate-client` 0.0.16 and `access-gate-gateway-client` 0.0.24.
 
 - The Worker logs one line per refused request (status and reason code only: never an address, proof, token, IP or path) and enables Workers Logs with invocation logs off (`[observability]` in `worker/wrangler.toml`; about 7 days on the Free plan). It takes effect at the next deploy (FU-0034, D166).
