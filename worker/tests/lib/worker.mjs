@@ -55,9 +55,9 @@ export const BUILDS = {
 }
 
 /** The gate id the stub fullnode and the golden proofs use. */
-export const GATE_ID = '0x316f1bf9764db352e925bb598aff44ea77be4ab652f0bd2eb3fdcc0a378faddc'
+export const GATE_ID = '0x2a19efa19602c2a3630abbb52544a09d77be6dc8acf54074d8d441c54a90d086'
 /** The package id the pass type is taken from. */
-export const NFT_PKG = '0xd7ddaa94b74330979b2b618fc81206d160a264f1c9ca148a77fa2144301388c9'
+export const NFT_PKG = '0xde8318d68e0b61c07fc7f5313819243a4f6a1354f73448ab87247a34e91c2b93'
 /** The one browser origin the tests put on the allow list. */
 export const ALLOWED_ORIGIN = 'https://allowed.example.com'
 

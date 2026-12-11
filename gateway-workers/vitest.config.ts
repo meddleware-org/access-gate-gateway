@@ -52,7 +52,7 @@ export default defineConfig({
                 SUI_RPC_URL: 'https://rpc.invalid',
                 // A plain var in production (wrangler.toml); required by the config loader.
                 NFT_TYPE:
-                  '0xd7ddaa94b74330979b2b618fc81206d160a264f1c9ca148a77fa2144301388c9::access_gate::SoulboundAccessNFT',
+                  '0xde8318d68e0b61c07fc7f5313819243a4f6a1354f73448ab87247a34e91c2b93::access_gate::SoulboundAccessNFT',
                 ALLOWED_ORIGINS: 'https://allowed.example.com,https://sui-walrus-storage.meddleware.co.uk',
               },
             },

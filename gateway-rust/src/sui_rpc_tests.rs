@@ -649,10 +649,10 @@ fn live_rpc() -> SuiRpc {
 async fn live_gate_and_ownership_requests_are_accepted() {
     // The testnet relay gate published 2026-10-09 (see gateway-workers/wrangler.toml).
     let gate = std::env::var("ACCESS_GATE_GATEWAY_LIVE_GATE").unwrap_or_else(|_| {
-        "0x316f1bf9764db352e925bb598aff44ea77be4ab652f0bd2eb3fdcc0a378faddc".to_string()
+        "0x2a19efa19602c2a3630abbb52544a09d77be6dc8acf54074d8d441c54a90d086".to_string()
     });
     let pkg = std::env::var("ACCESS_GATE_GATEWAY_LIVE_PACKAGE").unwrap_or_else(|_| {
-        "0xd7ddaa94b74330979b2b618fc81206d160a264f1c9ca148a77fa2144301388c9".to_string()
+        "0xde8318d68e0b61c07fc7f5313819243a4f6a1354f73448ab87247a34e91c2b93".to_string()
     });
     let rpc = live_rpc();
     // GetObject field numbers and the Gate JSON shape: a node that rejected either would error.

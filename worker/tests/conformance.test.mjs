@@ -17,7 +17,7 @@ const vectors = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..
 // The audience the golden proofs were signed for.
 const golden = vectors.signatures[0].context // origin, gateId, network, nonce
 // The pass type of the deployed package the vectors name.
-const NFT_TYPE = '0xd7ddaa94b74330979b2b618fc81206d160a264f1c9ca148a77fa2144301388c9::access_gate::SoulboundAccessNFT'
+const NFT_TYPE = '0xde8318d68e0b61c07fc7f5313819243a4f6a1354f73448ab87247a34e91c2b93::access_gate::SoulboundAccessNFT'
 
 // The Worker's configuration is set to the vectors' audience, so the golden proofs are valid for it.
 const common = {
