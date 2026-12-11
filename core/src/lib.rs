@@ -14,7 +14,10 @@
 //! no RNG and no logging, so it compiles natively and for `wasm32-unknown-unknown`.
 #![forbid(unsafe_code)]
 // A `str` slice by byte index panics inside a multi-byte character: use `get` (audit F58, the class the `grpc` fuzz target found).
-#![cfg_attr(not(test), deny(clippy::string_slice, clippy::indexing_slicing, clippy::unwrap_used))]
+#![cfg_attr(
+    not(test),
+    deny(clippy::string_slice, clippy::indexing_slicing, clippy::unwrap_used)
+)]
 
 /// Sui chain reads over gRPC: ownership of a pass, the gate pause flag, and consume transactions.
 pub mod chain;

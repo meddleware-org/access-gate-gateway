@@ -526,7 +526,9 @@ pub fn is_access_gate_pass_type(s: &str) -> bool {
     let [package, module, name] = parts.as_slice() else {
         return false;
     };
-    is_object_id(package) && *module == "access_gate" && (*name == "AccessNFT" || *name == "SoulboundAccessNFT")
+    is_object_id(package)
+        && *module == "access_gate"
+        && (*name == "AccessNFT" || *name == "SoulboundAccessNFT")
 }
 
 /// Unit tests for this module.

@@ -322,12 +322,18 @@ pub fn unframe(grpc_status_header: Option<&str>, body: &[u8]) -> anyhow::Result<
     let mut grpc_status: Option<i64> = grpc_status_header.and_then(parse_status);
     let mut i = 0usize;
     // Each frame starts with five bytes (a flag and a big-endian length); `first_chunk` and `get` answer `None` instead of panicking when the body ends early.
-    while let Some([flag, l0, l1, l2, l3]) = body.get(i..).and_then(|rest| rest.first_chunk::<5>()) {
+    while let Some([flag, l0, l1, l2, l3]) = body.get(i..).and_then(|rest| rest.first_chunk::<5>())
+    {
         let flag = *flag;
         let len = u32::from_be_bytes([*l0, *l1, *l2, *l3]) as usize;
         i += 5;
-        let end = i.checked_add(len).filter(|e| *e <= body.len()).ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
-        let frame = body.get(i..end).ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
+        let end = i
+            .checked_add(len)
+            .filter(|e| *e <= body.len())
+            .ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
+        let frame = body
+            .get(i..end)
+            .ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
         i = end;
         if flag & 0x80 != 0 {
             // Trailer frame: an HTTP-header block, e.g. "grpc-status:0\r\ngrpc-message:...".
