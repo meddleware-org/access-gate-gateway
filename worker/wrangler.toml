@@ -68,11 +68,11 @@ GATEWAY_ORIGIN = "https://sui-walrus-storage-relay-testnet.meddleware.dev"
 
 # Required: the pass type this gateway accepts, `<access_gate original id>::access_gate::AccessNFT`
 # or `…::SoulboundAccessNFT`. A public on-chain type, so a plain var (it was a secret until 0.0.14).
-NFT_TYPE = "0xd7ddaa94b74330979b2b618fc81206d160a264f1c9ca148a77fa2144301388c9::access_gate::SoulboundAccessNFT"
+NFT_TYPE = "0xde8318d68e0b61c07fc7f5313819243a4f6a1354f73448ab87247a34e91c2b93::access_gate::SoulboundAccessNFT"
 # Required: the gate whose passes are accepted — the testnet Walrus relay gate on access_gate
-# 0xd7ddaa94… (2026-10-09). Change GATE_ID and NFT_TYPE only together with the apps' VITE_ACCESS_GATE_ID_TESTNET
+# 0xde8318d6… (2026-12-11, the v0.0.16 layout). Change GATE_ID and NFT_TYPE only together with the apps' VITE_ACCESS_GATE_ID_TESTNET
 # (walrus-storage-ui, dashboard, token-issuance-ui) — never one without the others.
-GATE_ID = "0x316f1bf9764db352e925bb598aff44ea77be4ab652f0bd2eb3fdcc0a378faddc"
+GATE_ID = "0x2a19efa19602c2a3630abbb52544a09d77be6dc8acf54074d8d441c54a90d086"
 SINGLE_USE = "true"
 PUBLIC_PATHS = "/v1/tip-config"
 RATE_LIMIT_PER_MIN = "30"
