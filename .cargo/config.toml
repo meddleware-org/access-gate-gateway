@@ -2,3 +2,8 @@
 # on wasm32-unknown-unknown; the matching `wasm_js` feature is enabled in core/Cargo.toml.
 [target.wasm32-unknown-unknown]
 rustflags = ["--cfg", "getrandom_backend=\"wasm_js\""]
+
+# The core's unit tests also run as the wasm32 target they ship as (FU-0037): `cargo test -p access-gate-gateway-core --target wasm32-wasip1`
+# needs `wasmtime` on PATH (CI installs a pinned, attestation-checked release). wasm32 has the same 32-bit `usize` as the Worker.
+[target.wasm32-wasip1]
+runner = "wasmtime run --dir=."

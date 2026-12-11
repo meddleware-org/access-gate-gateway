@@ -36,7 +36,8 @@ sha2 = "0.11"
 [dev-dependencies]
 # Signing only (test fixtures); verification uses ed25519-consensus.
 ed25519-dalek = "3"
-proptest = "1"
+# No `fork` or `timeout` (they need processes and threads, which wasm32-wasip1 lacks): the tests run in-process on every target.
+proptest = { version = "1", default-features = false, features = ["std", "bit-set"] }
 pollster = "1.0"
 
 # rand_core 0.6 (pulled in by ed25519-consensus / elliptic-curve) enables getrandom 0.2, which has no
