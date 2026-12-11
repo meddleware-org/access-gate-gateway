@@ -16,6 +16,10 @@ exclude = ["tests/"]
 keywords = ["nft", "sui", "gateway", "access-control", "wasm"]
 categories = ["authentication", "wasm", "web-programming"]
 
+[features]
+# Test helpers that assert and index (an unframing function the gateway's tests use); never on in a release build.
+test-support = []
+
 [dependencies]
 # Error type for the fallible operations.
 anyhow = "1"

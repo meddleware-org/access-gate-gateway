@@ -378,7 +378,7 @@ could not be run here.
 
 ### F61 — The panic lints of F51 do not cover the shared core
 
-**Severity:** Low   **Disposition:** DEFERRED (FU-0263; `string_slice` is denied now; the remaining sites are guarded and listed)
+**Severity:** Low   **Disposition:** RESOLVED 2026-12-11 (FU-0263: `clippy::indexing_slicing`, `clippy::unwrap_used` and `clippy::string_slice` are denied for non-test core code; the 29 sites were rewritten with `get`, `split_at_checked`, `first_chunk`, slice patterns and poison-tolerant locks; the test-only `unframe_request_for_test` is behind the `test-support` feature)
 **Where:** `core/src/` (no `[lints]` in `core/Cargo.toml`); `worker/Cargo.toml` has them.
 
 **Issue:** Running clippy with `unwrap_used`, `expect_used`, `panic`, `indexing_slicing` and `string_slice` as warnings on non-test core code gave 32 sites: `chain.rs` 2 × `cache.lock().unwrap()`

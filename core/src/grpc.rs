@@ -144,11 +144,10 @@ impl<'a> Iterator for ProtoReader<'a> {
                 let len = usize::try_from(self.read_varint()?).ok()?;
                 let start = self.pos;
                 let end = start.checked_add(len)?;
-                if end > self.buf.len() {
-                    return None;
-                }
+                // `get` answers `None` for a length the buffer cannot hold, so the read stops there (no slice can be out of range).
+                let bytes = self.buf.get(start..end)?;
                 self.pos = end;
-                Some(Field::Len(field, &self.buf[start..end]))
+                Some(Field::Len(field, bytes))
             }
             1 => {
                 self.pos = self.pos.checked_add(8)?;
@@ -301,8 +300,11 @@ fn parse_status(v: &str) -> Option<i64> {
     v.trim().parse::<i64>().ok()
 }
 
-/// The protobuf message inside a single gRPC-web request frame (tests read what the client sent).
+/// The protobuf message inside a single gRPC-web request frame (tests read what the client sent). Built only with the `test-support` feature, which
+/// the gateway's own tests turn on: it asserts and indexes, which the library code is not allowed to do.
+#[cfg(feature = "test-support")]
 #[doc(hidden)]
+#[allow(clippy::indexing_slicing, clippy::unwrap_used)]
 pub fn unframe_request_for_test(body: &[u8]) -> Vec<u8> {
     assert_eq!(body[0], 0, "uncompressed data frame");
     let len = u32::from_be_bytes([body[1], body[2], body[3], body[4]]) as usize;
@@ -319,15 +321,13 @@ pub fn unframe(grpc_status_header: Option<&str>, body: &[u8]) -> anyhow::Result<
     let mut msg = Vec::new();
     let mut grpc_status: Option<i64> = grpc_status_header.and_then(parse_status);
     let mut i = 0usize;
-    while i + 5 <= body.len() {
-        let flag = body[i];
-        let len = u32::from_be_bytes([body[i + 1], body[i + 2], body[i + 3], body[i + 4]]) as usize;
+    // Each frame starts with five bytes (a flag and a big-endian length); `first_chunk` and `get` answer `None` instead of panicking when the body ends early.
+    while let Some([flag, l0, l1, l2, l3]) = body.get(i..).and_then(|rest| rest.first_chunk::<5>()) {
+        let flag = *flag;
+        let len = u32::from_be_bytes([*l0, *l1, *l2, *l3]) as usize;
         i += 5;
-        let end = i
-            .checked_add(len)
-            .filter(|e| *e <= body.len())
-            .ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
-        let frame = &body[i..end];
+        let end = i.checked_add(len).filter(|e| *e <= body.len()).ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
+        let frame = body.get(i..end).ok_or_else(|| anyhow::anyhow!("gRPC-web frame overruns body"))?;
         i = end;
         if flag & 0x80 != 0 {
             // Trailer frame: an HTTP-header block, e.g. "grpc-status:0\r\ngrpc-message:...".

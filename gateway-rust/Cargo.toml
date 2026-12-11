@@ -48,6 +48,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 # Needed only to test the crate.
 [dev-dependencies]
+# The gateway's tests read the request frames the client sent, through a helper that only this feature builds.
+access-gate-gateway-core = { version = "=0.0.40", path = "../core", features = ["test-support"] }
 # Test fixtures encode access proofs the way a client does.
 base64 = "0.22"
 tokio = { version = "1", features = ["rt", "macros"] }

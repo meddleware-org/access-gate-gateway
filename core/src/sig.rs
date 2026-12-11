@@ -105,11 +105,12 @@ pub fn verify_personal_message_signature(
         Ok(r) => r,
         Err(_) => return false,
     };
-    match raw.first().copied() {
-        Some(FLAG_ED25519) => verify_ed25519(address, message, &raw[1..]),
-        Some(FLAG_SECP256K1) => verify_secp256k1(address, message, &raw[1..]),
-        Some(FLAG_SECP256R1) => verify_secp256r1(address, message, &raw[1..]),
-        Some(FLAG_MULTISIG) | Some(FLAG_ZKLOGIN) => false,
+    // The first byte is the scheme flag and the rest is the body; an empty signature has neither.
+    match raw.split_first() {
+        Some((&FLAG_ED25519, body)) => verify_ed25519(address, message, body),
+        Some((&FLAG_SECP256K1, body)) => verify_secp256k1(address, message, body),
+        Some((&FLAG_SECP256R1, body)) => verify_secp256r1(address, message, body),
+        Some((&FLAG_MULTISIG, _)) | Some((&FLAG_ZKLOGIN, _)) => false,
         _ => false,
     }
 }
@@ -122,11 +123,15 @@ fn verify_ed25519(address: &str, message: &[u8], body: &[u8]) -> bool {
     if body.len() != 96 {
         return false;
     }
-    let sig_bytes: [u8; 64] = match body[0..64].try_into() {
+    // `sig(64) || pubkey(32)`: split at 64 and convert each half to its fixed size; any other length was refused above.
+    let Some((sig_part, pk_part)) = body.split_at_checked(64) else {
+        return false;
+    };
+    let sig_bytes: [u8; 64] = match sig_part.try_into() {
         Ok(b) => b,
         Err(_) => return false,
     };
-    let pk_bytes: [u8; 32] = match body[64..96].try_into() {
+    let pk_bytes: [u8; 32] = match pk_part.try_into() {
         Ok(b) => b,
         Err(_) => return false,
     };
@@ -149,7 +154,11 @@ fn verify_secp256k1(address: &str, message: &[u8], body: &[u8]) -> bool {
     if body.len() != 97 {
         return false;
     }
-    let sig = match Signature::from_slice(&body[0..64]) {
+    // `sig(64) || pubkey(33)`: split at 64; the length was checked above.
+    let Some((sig_part, pk_bytes)) = body.split_at_checked(64) else {
+        return false;
+    };
+    let sig = match Signature::from_slice(sig_part) {
         Ok(s) => s,
         Err(_) => return false,
     };
@@ -158,7 +167,6 @@ fn verify_secp256k1(address: &str, message: &[u8], body: &[u8]) -> bool {
     if sig.normalize_s() != sig {
         return false;
     }
-    let pk_bytes = &body[64..97];
     let vk = match VerifyingKey::from_sec1_bytes(pk_bytes) {
         Ok(k) => k,
         Err(_) => return false,
@@ -177,7 +185,11 @@ fn verify_secp256r1(address: &str, message: &[u8], body: &[u8]) -> bool {
     if body.len() != 97 {
         return false;
     }
-    let sig = match Signature::from_slice(&body[0..64]) {
+    // `sig(64) || pubkey(33)`: split at 64; the length was checked above.
+    let Some((sig_part, pk_bytes)) = body.split_at_checked(64) else {
+        return false;
+    };
+    let sig = match Signature::from_slice(sig_part) {
         Ok(s) => s,
         Err(_) => return false,
     };
@@ -186,7 +198,6 @@ fn verify_secp256r1(address: &str, message: &[u8], body: &[u8]) -> bool {
     if sig.normalize_s() != sig {
         return false;
     }
-    let pk_bytes = &body[64..97];
     let vk = match VerifyingKey::from_sec1_bytes(pk_bytes) {
         Ok(k) => k,
         Err(_) => return false,

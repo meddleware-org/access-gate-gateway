@@ -6,6 +6,8 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+- The shared core denies `clippy::indexing_slicing` and `clippy::unwrap_used` (with `string_slice`) for non-test code (audit F61, FU-0263): the 29 flagged sites use `get`, `split_at_checked`, `first_chunk`, slice patterns and poison-tolerant locks, with the same behaviour (a length the buffer cannot hold reads as the end, not a panic). The one test helper that asserts and indexes, `unframe_request_for_test`, is built only with the new `test-support` feature, which the gateway's own tests turn on. Core tests pass natively and as wasm32-wasip1; ships with the next Worker deploy.
+
 ## 0.0.40 - 2026-12-10
 
 - `Cargo.lock` (and `core/fuzz`): `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650 and 0659: untrusted JSON could overflow the stack), `serde` 1.0.230 (1.0.229 was yanked) and `ecdsa` 0.17.1 (0.17.0 was yanked).

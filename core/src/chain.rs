@@ -363,14 +363,15 @@ impl<T: Transport> ChainQuery for SuiRpc<T> {
             let key = Self::cache_key(address, nft_type, gate_id);
             let now = self.grpc.transport().now_ms();
             // A hit that has not expired answers without a chain call.
-            if let Some(e) = self.cache.lock().unwrap().get(&key) {
+            // A poisoned lock still holds a usable cache (a panic elsewhere must not take the lookup down), so the guard is taken from it.
+        if let Some(e) = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key) {
                 if e.expiry_ms > now {
                     return Ok(e.owns);
                 }
             }
             let owns = self.scan_owned(address, nft_type, gate_id).await?;
             let now = self.grpc.transport().now_ms();
-            let mut cache = self.cache.lock().unwrap();
+            let mut cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             // Drop expired entries first so the size bound below only evicts live ones when it must.
             cache.retain(|_, e| e.expiry_ms > now);
             // Bound memory: when full, evict the entry that would expire soonest.

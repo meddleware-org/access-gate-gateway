@@ -42,8 +42,9 @@ fn client_ip_raw(xff: &[&str], peer: Option<IpAddr>, trusted_hops: usize) -> Str
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect();
-    match entries.len().checked_sub(trusted_hops) {
-        Some(i) => entries[i].to_string(),
+    // The entry `trusted_hops` from the right is the client as the trusted proxies saw it; fewer entries than that, or an index outside the list, is the peer.
+    match entries.len().checked_sub(trusted_hops).and_then(|i| entries.get(i)) {
+        Some(e) => (*e).to_string(),
         None => peer_ip(),
     }
 }

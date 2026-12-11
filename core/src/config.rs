@@ -522,11 +522,11 @@ pub fn is_object_id(s: &str) -> bool {
 /// sold, so it is rejected at startup.
 pub fn is_access_gate_pass_type(s: &str) -> bool {
     let parts: Vec<&str> = s.split("::").collect();
-    // `<package>::access_gate::<Name>`, nothing more.
-    parts.len() == 3
-        && is_object_id(parts[0])
-        && parts[1] == "access_gate"
-        && (parts[2] == "AccessNFT" || parts[2] == "SoulboundAccessNFT")
+    // `<package>::access_gate::<Name>`, nothing more: exactly three parts, destructured so no index can be out of range.
+    let [package, module, name] = parts.as_slice() else {
+        return false;
+    };
+    is_object_id(package) && *module == "access_gate" && (*name == "AccessNFT" || *name == "SoulboundAccessNFT")
 }
 
 /// Unit tests for this module.
