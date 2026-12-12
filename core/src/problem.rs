@@ -18,11 +18,13 @@ const OWN_MEMBERS: [&str; 5] = ["type", "title", "status", "detail", "instance"]
 /// Whether an `Accept` header asks for the problem form: it names `application/problem+json` itself (not `*/*` or `application/*`) with a
 /// quality above zero. Anything unreadable is "no".
 pub fn accepts(accept: Option<&str>) -> bool {
+    // No header at all: the client did not ask.
     let Some(accept) = accept else { return false };
     // Each comma-separated media range: the type, then parameters (`q=0.5`, `charset=...`).
     accept.split(',').any(|range| {
         let mut parts = range.split(';');
         let media = parts.next().unwrap_or("").trim();
+        // Media types compare without regard to case (RFC 9110); a wildcard range is deliberately not a request for this form, so an existing client keeps its body.
         if !media.eq_ignore_ascii_case(MEDIA_TYPE) {
             return false;
         }
@@ -57,6 +59,7 @@ fn phrase(status: u16) -> &'static str {
     }
 }
 
+// A client or server error is a problem; a 2xx or 3xx never is, so the challenge's 200 answer is left alone.
 /// Whether an answer with this status can be a problem document: a client or server error. A success is never converted.
 pub fn applies(status: u16) -> bool {
     status >= 400
@@ -64,6 +67,7 @@ pub fn applies(status: u16) -> bool {
 
 /// The problem document for an error answer: `type`, `title`, `status`, `detail` (from `error`), then every member of the legacy `body`.
 pub fn document(status: u16, body: &Value) -> Value {
+    // The standard members first, so a reader sees the problem before the extensions.
     let mut out = Map::new();
     out.insert("type".into(), Value::String("about:blank".into()));
     out.insert("title".into(), Value::String(phrase(status).into()));
@@ -92,12 +96,14 @@ mod tests {
     /// Only a request that names the problem media type itself, with a weight above zero, asks for it.
     #[test]
     fn accepts_only_the_named_type() {
+        // Asked for by name, with or without parameters, a weight or other ranges in the list.
         assert!(accepts(Some("application/problem+json")));
         assert!(accepts(Some("Application/Problem+JSON; charset=utf-8")));
         assert!(accepts(Some(
             "application/json, application/problem+json;q=0.5"
         )));
         assert!(accepts(Some("text/html,application/problem+json")));
+        // Not asked: no header, an empty one, a wildcard, the plain JSON type, a zero weight, and a type that merely starts the same.
         assert!(!accepts(None));
         assert!(!accepts(Some("")));
         assert!(!accepts(Some("*/*")));
@@ -118,7 +124,7 @@ mod tests {
             d,
             json!({ "type": "about:blank", "title": "Conflict", "status": 409, "detail": "busy", "error": "busy", "code": "leased" })
         );
-        // The challenge's members are extensions too.
+        // The challenge's members are extensions too, and the title follows the status.
         let c = document(
             429,
             &json!({ "error": "rate limit exceeded", "nonce": "n", "expiresAt": 5 }),
@@ -150,6 +156,7 @@ mod tests {
         assert!(!applies(399));
         assert!(applies(400));
         assert!(applies(503));
+        // An empty body still gives a valid document, and an unknown status the generic title.
         let d = document(500, &json!({}));
         assert_eq!(
             d,
