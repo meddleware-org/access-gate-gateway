@@ -35,12 +35,12 @@
     "@meddleware/access-gate-client": "^0.0.16",
     "@meddleware/access-gate-gateway-client": "^0.0.24",
     "@mysten/sui": "^3.1.1",
-    "@noble/curves": "~2.4.0",
-    "@noble/hashes": "~2.4.0"
+    "@noble/curves": "~2.5.0",
+    "@noble/hashes": "~2.5.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "~0.23.0",
-    "@cloudflare/workers-types": "~5.20261129.1",
+    "@cloudflare/workers-types": "~5.20261207.1",
     "eslint": "^10.11.0",
     "jiti": "^2.7.0",
     "typescript": "^6.0.0",
