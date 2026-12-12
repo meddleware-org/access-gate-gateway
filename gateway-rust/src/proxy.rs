@@ -30,13 +30,12 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use serde_json::json;
 
 /// A gateway-generated `{"error": reason}` response for a refusal.
 fn refuse(r: Refusal) -> Response {
     let status = StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_GATEWAY);
-    (status, Json(json!({ "error": r.reason }))).into_response()
+    crate::negotiate::json(status, json!({ "error": r.reason }))
 }
 
 /// Forward `req` to the upstream configured in `app.cfg.gateway.upstream_url`.

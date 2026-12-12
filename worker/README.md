@@ -104,6 +104,7 @@ upstream receives.
 | A missing Durable Object binding answers `500 gateway misconfigured` **with** the CORS allow-list (the config is known by then) | the TypeScript Worker lost the allow-list on any startup failure; no security impact |
 | Rate-store failure on a rate check is `503 gateway state unavailable` (core `StateStore::rate_check` is fallible since 0.0.27) | fail closed; the TypeScript Worker did the same through its `StoreError` wrapper |
 | `QUOTA_GRAPHQL_URL`, `TEST_FAIL_STATE`, the DO `now=` pin and `/__test/*` exist **only** in the `test-hooks` build, never in `build/` | test seams; `tests/panic.test.mjs` asserts the deployed build has no such routes |
+| A request with `Accept: application/problem+json` gets an error as an RFC 9457 problem document (`type`, `title`, `status`, `detail`, with `error`, `code`, `nonce` and `expiresAt` kept as members, `application/problem+json`, `Vary: Accept`); every other request gets the legacy body byte for byte (0.0.41, FU-0278, D178) | the legacy body is part of the versioned protocol; the TypeScript Worker is the frozen rollback and does not offer the problem form, so the differential run sends no such Accept |
 | Cold start: one wasm instantiation (see Measurements) instead of a JS bundle parse | platform; gated by the CPU analytics before cutover |
 
 ## Runbook: shadow, CPU gate, cutover, rollback, retire

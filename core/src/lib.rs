@@ -39,6 +39,8 @@ pub mod machine;
 pub mod net;
 /// Canonical origin checks, and origin comparison for the request-loop guard.
 pub mod origin;
+/// RFC 9457 problem documents for the gateway's own errors, offered when the client asks for `application/problem+json` (FU-0278).
+pub mod problem;
 /// The access-proof wire format and its signed message.
 pub mod proof;
 /// The Workers quota guard: plan allowances, the usage window and the verdict.

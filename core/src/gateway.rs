@@ -48,6 +48,8 @@ pub struct RequestHead {
     pub via: Option<String>,
     /// The rate-limit key for the client (see [`crate::net::client_ip`]); never an authenticator.
     pub client_ip: String,
+    /// The `Accept` header value, if any: only the adapters read it, to answer an error as a problem document when asked ([`crate::problem`]).
+    pub accept: Option<String>,
 }
 
 /// An answer the gateway generates itself (as opposed to an upstream's response).

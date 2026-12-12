@@ -6,6 +6,10 @@ release of the whole repository, is in [gateway-workers/CHANGELOG.md](gateway-wo
 
 ## Unreleased
 
+## 0.0.41 - 2026-12-12
+
+- The gateway's own errors answer as RFC 9457 problem documents when the client sends `Accept: application/problem+json` (FU-0278, D178): `type` `about:blank`, `title` (the status phrase), `status`, `detail` (the `error` sentence), with `error`, `code`, `nonce` and `expiresAt` kept as extension members, content type `application/problem+json` and `Vary: Accept`. A request without that Accept (including `*/*`, `application/json` and `q=0`) gets the legacy body byte for byte, with no extra header, so the differential run against the TypeScript Worker is unchanged (13 scenarios green). The rules are one module in the shared core (`problem`), applied by the Worker (`Out::negotiate_problem`, after the route) and by the native gateway (`negotiate`, in the outermost layer; an upstream's own answer is never converted). The legacy body is retired with the next protocol version.
+
 - The shared core denies `clippy::indexing_slicing` and `clippy::unwrap_used` (with `string_slice`) for non-test code (audit F61, FU-0263): the 29 flagged sites use `get`, `split_at_checked`, `first_chunk`, slice patterns and poison-tolerant locks, with the same behaviour (a length the buffer cannot hold reads as the end, not a panic). The one test helper that asserts and indexes, `unframe_request_for_test`, is built only with the new `test-support` feature, which the gateway's own tests turn on. Core tests pass natively and as wasm32-wasip1; ships with the next Worker deploy.
 
 ## 0.0.40 - 2026-12-10

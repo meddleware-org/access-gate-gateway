@@ -54,6 +54,33 @@ impl Out {
         )
     }
 
+    /// Answer an error as an RFC 9457 problem document when the client sent `Accept: application/problem+json` (FU-0278, D178): the gateway's own JSON errors only (a status of
+    /// 400 or more with the gateway's JSON body); an upstream's streamed body, a success and the health text are never touched. The legacy members stay as extensions, and the
+    /// answer then varies by `Accept`, which it says. A request that does not ask gets the legacy body byte for byte, with no extra header (the differential run compares them).
+    pub fn negotiate_problem(&mut self, accept: Option<&str>) {
+        if !access_gate_gateway_core::problem::applies(self.status)
+            || !access_gate_gateway_core::problem::accepts(accept)
+        {
+            return;
+        }
+        // Only the gateway's own JSON text: its content type is the TypeScript Worker's, and an upstream's body is a stream.
+        let Body::Text(text) = &self.body else { return };
+        if self.headers.get("content-type").ok().flatten().as_deref() != Some("application/json") {
+            return;
+        }
+        let Ok(legacy) = serde_json::from_str::<serde_json::Value>(text) else {
+            return;
+        };
+        let doc = access_gate_gateway_core::problem::document(self.status, &legacy);
+        self.body = Body::Text(crate::json::render(&doc));
+        // Header names and values here are fixed ASCII, so `set` cannot fail; a failure would only leave the legacy type on a problem body, which readers of JSON still parse.
+        let _ = self.headers.set(
+            "content-type",
+            access_gate_gateway_core::problem::MEDIA_TYPE,
+        );
+        let _ = self.headers.append("vary", "Accept");
+    }
+
     /// `/healthz`: the runtime's default text content type.
     pub fn text(status: u16, body: &str) -> Result<Self, JsValue> {
         Self::new(status, Body::Text(body.to_string()))

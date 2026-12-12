@@ -41,6 +41,8 @@ mod grpc;
 mod headers;
 /// The one outbound HTTP client, shared by the proxy and the RPC client.
 mod http_client;
+/// Answering the gateway's own errors as problem documents when the client asks (RFC 9457).
+mod negotiate;
 /// Forwarding an authorised request to the private upstream.
 mod proxy;
 /// Router tests against stub RPC nodes and upstreams (compiled for tests only).
@@ -67,7 +69,7 @@ use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
-use axum::{Json, Router};
+use axum::Router;
 use serde_json::json;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -133,7 +135,7 @@ fn render(reply: JsonReply) -> Response {
     }
     // A status the gateway built itself is always valid; the fallback only guards against a future mistake.
     let status = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::BAD_GATEWAY);
-    let mut res = (status, Json(reply.body)).into_response();
+    let mut res = negotiate::json(status, reply.body);
     if let Some(allow) = reply.allow {
         res.headers_mut()
             .insert(header::ALLOW, HeaderValue::from_static(allow));
@@ -171,6 +173,8 @@ fn request_head(app: &AppState, req: &Request) -> RequestHead {
         x_access_proof: text("x-access-proof"),
         via: headers::joined(req.headers(), "via"),
         client_ip: client_ip(&xff, peer, app.cfg.trusted_proxy_hops),
+        // Read by the outermost layer (`cors`), which answers an error as a problem document when asked; the shared pipeline does not use it.
+        accept: text("accept"),
     }
 }
 
@@ -208,10 +212,16 @@ async fn cors(State(state): State<Arc<AppState>>, req: Request, next: Next) -> R
         .and_then(|v| v.to_str().ok())
         .and_then(|o| cors_allowed_origin(Some(o), &state.cfg.gateway.allowed_origins))
         .and_then(|o| HeaderValue::from_str(o).ok());
+    // Read before the request is consumed: an error answer becomes a problem document when the client asked for one (FU-0278).
+    let accept = req
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     let mut resp = if req.method() == Method::OPTIONS {
         StatusCode::NO_CONTENT.into_response()
     } else {
-        next.run(req).await
+        negotiate::negotiate(accept.as_deref(), next.run(req).await)
     };
     let headers = resp.headers_mut();
     // Only the gateway's own CORS policy applies: nothing an inner handler set survives.
@@ -239,7 +249,7 @@ async fn cors(State(state): State<Arc<AppState>>, req: Request, next: Next) -> R
 
 /// A JSON `{"error": reason}` answer for the layers around the orchestration.
 fn deny(status: StatusCode, reason: &str) -> Response {
-    (status, Json(json!({ "error": reason }))).into_response()
+    negotiate::json(status, json!({ "error": reason }))
 }
 
 /// Construct the axum [`Router`] with the shared [`AppState`]. `/healthz` is answered directly and

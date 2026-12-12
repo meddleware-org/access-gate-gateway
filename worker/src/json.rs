@@ -6,8 +6,18 @@
 
 use serde_json::Value;
 
-/// Keys in the order the TypeScript Worker wrote them; any other key follows, sorted.
-const KEY_ORDER: [&str; 4] = ["error", "code", "nonce", "expiresAt"];
+/// Keys in the order the TypeScript Worker wrote them (`error`, `code`, `nonce`, `expiresAt`), after the problem form's own members (`type`, `title`, `status`, `detail`, which a legacy body
+/// never has); any other key follows, sorted.
+const KEY_ORDER: [&str; 8] = [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "error",
+    "code",
+    "nonce",
+    "expiresAt",
+];
 
 /// `value` as compact JSON, with an object's keys in [`KEY_ORDER`] first.
 pub fn render(value: &Value) -> String {

@@ -60,6 +60,29 @@ describe('router', () => {
     assert.deepEqual(await res.json(), { error: 'missing access proof' })
   })
 
+  // FU-0278 (D178): the problem form is offered only to a client that names it, the legacy body stays byte for byte for everyone else, and the legacy members ride along.
+  it('an error answers as a problem document only when Accept names application/problem+json', async () => {
+    const legacy = await f.call('POST', '/v1/blob-upload', { 'CF-Connecting-IP': nextIp(), accept: '*/*' })
+    assert.equal(legacy.status, 401)
+    assert.equal(legacy.headers.get('content-type'), 'application/json')
+    assert.equal(await legacy.text(), '{"error":"missing access proof"}')
+    for (const accept of ['application/json', 'application/problem+json;q=0']) {
+      const res = await f.call('POST', '/v1/blob-upload', { 'CF-Connecting-IP': nextIp(), accept })
+      assert.equal(await res.text(), '{"error":"missing access proof"}', accept)
+      assert.doesNotMatch(res.headers.get('vary') ?? '', /Accept/)
+    }
+    const res = await f.call('POST', '/v1/blob-upload', { 'CF-Connecting-IP': nextIp(), accept: 'application/problem+json' })
+    assert.equal(res.status, 401)
+    assert.equal(res.headers.get('content-type'), 'application/problem+json')
+    assert.match(res.headers.get('vary'), /Accept/)
+    assert.match(res.headers.get('vary'), /Origin/)
+    assert.equal(await res.text(), '{"type":"about:blank","title":"Unauthorized","status":401,"detail":"missing access proof","error":"missing access proof"}')
+    // A success is never converted, and the health text is untouched.
+    const ok = await f.call('GET', '/healthz', { accept: 'application/problem+json' })
+    assert.equal(ok.status, 200)
+    assert.equal(await ok.text(), 'ok')
+  })
+
   it('gated request with a malformed proof → 403 malformed access proof', async () => {
     const res = await f.call('POST', '/v1/blob-upload', { authorization: 'Bearer !!!not-base64!!!', 'CF-Connecting-IP': nextIp() })
     assert.equal(res.status, 403)

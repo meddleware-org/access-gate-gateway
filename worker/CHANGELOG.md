@@ -7,6 +7,7 @@ repository (one version for every artifact).
 
 ### Added
 
+- An error answers as an RFC 9457 problem document when the request sends `Accept: application/problem+json` (the legacy `error` and `code` members kept as extensions, `Vary: Accept` added); every other request gets the legacy body byte for byte (FU-0278). A workerd test covers both forms, `q=0`, `*/*` and that a success and `/healthz` are untouched.
 - Refused requests (401, 403, 409, 429) log one line `denied status=… reason=…` (the stable code, else the client-visible sentence; no address, proof, token, IP or path), and `[observability]` turns Workers Logs on with invocation logs off (FU-0034, D166).
 
 ### Security

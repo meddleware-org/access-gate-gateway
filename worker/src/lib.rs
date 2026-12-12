@@ -201,6 +201,8 @@ async fn route(
         x_access_proof: header(req, "x-access-proof"),
         via: header(req, "via"),
         client_ip: client_ip(req),
+        // Read by `respond`, which answers an error as a problem document when asked; the shared pipeline does not use it.
+        accept: header(req, "accept"),
     };
     let state = DoState {
         ns,
@@ -243,7 +245,8 @@ async fn respond(req: web_sys::Request, env: Env, ctx: Context) -> Result<web_sy
     // Read before the request is consumed: CORS is applied to every answer, errors included.
     let origin = header(&req, "origin");
     let shared = shared(&env);
-    let out = match route(&req, &env, &ctx, &shared).await {
+    let accept = header(&req, "accept");
+    let mut out = match route(&req, &env, &ctx, &shared).await {
         Ok(o) => o,
         Err(e) => {
             // Fail closed with a JSON body the browser can read (CORS is still applied below).
@@ -251,6 +254,8 @@ async fn respond(req: web_sys::Request, env: Env, ctx: Context) -> Result<web_sy
             Out::error(502, "bad gateway").map_err(|e| worker::Error::JsError(format!("{e:?}")))?
         }
     };
+    // An error answer becomes a problem document when the client asked for one (FU-0278); every other answer is untouched.
+    out.negotiate_problem(accept.as_deref());
     // With no valid configuration there is no allow list, so no origin is reflected.
     let allowed = shared.as_ref().ok().and_then(|s| {
         cors_allowed_origin(origin.as_deref(), &s.cfg.core.allowed_origins).map(str::to_string)

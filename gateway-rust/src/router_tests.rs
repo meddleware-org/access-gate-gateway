@@ -243,6 +243,72 @@ async fn a_spent_or_in_flight_consume_is_a_coded_409() {
     assert_eq!(upstream.seen().len(), 1);
 }
 
+/// FU-0278: the same refusals answer as RFC 9457 problem documents when the client sends `Accept: application/problem+json`, with the legacy members kept, and as the
+/// legacy body byte for byte otherwise; an upstream's own answer is never converted.
+#[tokio::test]
+async fn errors_answer_as_problem_documents_only_when_asked() {
+    let node = node(Node::Healthy, test_signer().1).await;
+    let upstream = Stub::spawn(ok_upstream()).await;
+    let rig = Rig::new(
+        true,
+        &node,
+        &upstream,
+        NonceStore::in_memory(300, 100),
+        |_| {},
+    )
+    .await;
+    let ask = |accept: Option<&str>| {
+        let mut b = axum::http::Request::post("/v1/blob-upload-relay");
+        if let Some(a) = accept {
+            b = b.header(header::ACCEPT, a);
+        }
+        b.body(Body::from("payload")).unwrap()
+    };
+    // No proof at all: a 401 in the legacy form for every request that does not name the problem type.
+    let (status, headers, legacy) = rig.send(ask(Some("*/*"))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        headers.get(header::CONTENT_TYPE).unwrap(),
+        "application/json"
+    );
+    let legacy: Value = serde_json::from_slice(&legacy).unwrap();
+    assert!(legacy.get("type").is_none());
+    // The same request asking for the problem form.
+    let (status, headers, body) = rig.send(ask(Some("application/problem+json"))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        headers.get(header::CONTENT_TYPE).unwrap(),
+        "application/problem+json"
+    );
+    assert!(headers
+        .get_all(header::VARY)
+        .iter()
+        .any(|v| v.to_str().is_ok_and(|v| v.contains("Accept"))));
+    let doc: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(doc["type"], "about:blank");
+    assert_eq!(doc["title"], "Unauthorized");
+    assert_eq!(doc["status"], 401);
+    // Every member of the legacy body is there, and `detail` is its sentence.
+    for (k, v) in legacy.as_object().unwrap() {
+        assert_eq!(&doc[k], v, "legacy member {k}");
+    }
+    assert_eq!(doc["detail"], legacy["error"]);
+    // A success is never converted, whatever the client accepts.
+    let (status, headers, _) = rig
+        .send(
+            axum::http::Request::get("/v1/challenge")
+                .header(header::ACCEPT, "application/problem+json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        headers.get(header::CONTENT_TYPE).unwrap(),
+        "application/json"
+    );
+}
+
 /// A failed upload releases the consume for a retry.
 #[tokio::test]
 async fn a_failed_upload_releases_the_consume_for_a_retry() {
